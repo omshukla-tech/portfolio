@@ -1,0 +1,112 @@
+import React, { useMemo, useRef } from 'react';
+import { Canvas, useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import { getAtmosphereStore } from './atmosphere';
+
+/**
+ * WebGL volumetric dust — the breathing, depth-rich particle field behind the
+ * whole experience. Lazy-loaded (code-split) and only mounted on capable
+ * devices; it reads the shared atmosphere store every frame, so its color,
+ * density and drift speed morph as scenes change. Camera parallaxes with the
+ * pointer to give the void real depth.
+ */
+
+const COUNT = 1500;
+
+const vertexShader = /* glsl */ `
+  uniform float uTime;
+  uniform float uSpeed;
+  attribute float aRandom;
+  varying float vFade;
+  void main() {
+    vec3 p = position;
+    p.y = mod(p.y + uTime * uSpeed * (0.5 + aRandom) + 5.0, 10.0) - 5.0;
+    p.x += sin(uTime * 0.2 + aRandom * 6.2831) * 0.25;
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    gl_Position = projectionMatrix * mv;
+    gl_PointSize = (18.0 + aRandom * 42.0) / -mv.z;
+    vFade = clamp(1.0 - (-mv.z) / 13.0, 0.0, 1.0);
+  }
+`;
+
+const fragmentShader = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uOpacity;
+  varying float vFade;
+  void main() {
+    float d = distance(gl_PointCoord, vec2(0.5));
+    float a = smoothstep(0.5, 0.0, d);
+    gl_FragColor = vec4(uColor, a * uOpacity * vFade);
+  }
+`;
+
+function Dust() {
+  const matRef = useRef(null);
+
+  const { positions, randoms } = useMemo(() => {
+    const pos = new Float32Array(COUNT * 3);
+    const rnd = new Float32Array(COUNT);
+    for (let i = 0; i < COUNT; i++) {
+      pos[i * 3] = (Math.random() - 0.5) * 12;
+      pos[i * 3 + 1] = (Math.random() - 0.5) * 10;
+      pos[i * 3 + 2] = Math.random() * 8 - 6;
+      rnd[i] = Math.random();
+    }
+    return { positions: pos, randoms: rnd };
+  }, []);
+
+  const uniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uSpeed: { value: 0.05 },
+      uOpacity: { value: 0 },
+      uColor: { value: new THREE.Color(0.16, 0.59, 1.0) },
+    }),
+    []
+  );
+
+  useFrame((state, delta) => {
+    const { current, pointer } = getAtmosphereStore();
+    const u = uniforms;
+    u.uTime.value += delta;
+    u.uSpeed.value = current.dustSpeed;
+    u.uOpacity.value = current.dust;
+    u.uColor.value.setRGB(current.accent[0], current.accent[1], current.accent[2]);
+
+    const cam = state.camera;
+    cam.position.x += (pointer.x * 0.7 - cam.position.x) * 0.04;
+    cam.position.y += (-pointer.y * 0.5 - cam.position.y) * 0.04;
+    cam.lookAt(0, 0, 0);
+  });
+
+  return (
+    <points>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+        <bufferAttribute attach="attributes-aRandom" args={[randoms, 1]} />
+      </bufferGeometry>
+      <shaderMaterial
+        ref={matRef}
+        uniforms={uniforms}
+        vertexShader={vertexShader}
+        fragmentShader={fragmentShader}
+        transparent
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+      />
+    </points>
+  );
+}
+
+export default function DustCanvas() {
+  return (
+    <Canvas
+      gl={{ antialias: false, alpha: true, powerPreference: 'high-performance' }}
+      camera={{ position: [0, 0, 6], fov: 60 }}
+      dpr={[1, 1.5]}
+      style={{ position: 'absolute', inset: 0 }}
+    >
+      <Dust />
+    </Canvas>
+  );
+}

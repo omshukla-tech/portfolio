@@ -1,0 +1,156 @@
+import React, { useEffect, useRef } from 'react';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import ScrollReveal from '../components/ScrollReveal';
+import { useSceneDirector } from '../animation/SceneDirector';
+import { setAtmosphere } from '../animation/atmosphere';
+
+gsap.registerPlugin(ScrollTrigger);
+
+// Act VI atmosphere: everything condenses into a calm green "signal" glow.
+const CONTACT_ATMOSPHERE = {
+  bg: [0.01, 0.035, 0.03],
+  fog: 0.24,
+  dust: 0.4,
+  dustSpeed: 0.05,
+  accent: [0.2, 0.85, 0.55],
+};
+
+/**
+ * Act VI — "Signal". The closing scene emerges from darkness: a black veil
+ * lifts and the headline, contact channels and form rise out of the void. The
+ * entrance plays ONCE (not scrubbed/pinned) so the form stays fully usable.
+ */
+export default function ContactScene({ formData, formStatus, onInputChange, onSubmit }) {
+  const { cinematic } = useSceneDirector();
+  const scopeRef = useRef(null);
+
+  useEffect(() => {
+    if (!cinematic || !scopeRef.current) return undefined;
+
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } });
+      tl.to('.contact-void', { autoAlpha: 0, duration: 1.1 }, 0).from(
+        '.contact-emerge',
+        { autoAlpha: 0, y: 70, filter: 'blur(14px)', duration: 0.9, stagger: 0.14 },
+        0.2
+      );
+
+      ScrollTrigger.create({
+        trigger: scopeRef.current,
+        start: 'top 72%',
+        once: true,
+        onEnter: () => {
+          tl.play();
+          setAtmosphere(CONTACT_ATMOSPHERE);
+        },
+      });
+    }, scopeRef);
+
+    return () => ctx.revert();
+  }, [cinematic]);
+
+  const Inner = (
+    <>
+      <div className="contact-emerge">
+        <span className="section-label">05 / Connection</span>
+        <h2 className="section-title">Get In Touch</h2>
+      </div>
+
+      <div className="contact-container">
+        <div className="contact-emerge">
+          <h3 className="contact-info-title">Let&apos;s build something exceptional.</h3>
+          <p className="contact-info-desc">
+            I&apos;m always open to discussing new projects, API design setups, web security simulations, or full-stack backend roles. Feel free to shoot a message.
+          </p>
+
+          <div className="contact-methods">
+            <div className="contact-method-item">
+              <i className="fas fa-envelope" />
+              <a href="mailto:omshukla2609@gmail.com" data-cursor="mail">omshukla2609@gmail.com</a>
+            </div>
+            <div className="contact-method-item">
+              <i className="fab fa-github" />
+              <a href="https://github.com/omshukla-tech" target="_blank" rel="noopener noreferrer">
+                github.com/omshukla-tech
+              </a>
+            </div>
+            <div className="contact-method-item">
+              <i className="fab fa-linkedin" />
+              <a href="https://linkedin.com/in/om-shukla-dev" target="_blank" rel="noopener noreferrer">
+                linkedin.com/in/om-shukla-dev
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div className="glass-panel contact-form contact-emerge">
+          <form onSubmit={onSubmit}>
+            <div className="form-group">
+              <label htmlFor="name">Name</label>
+              <input
+                type="text"
+                id="name"
+                className="form-control"
+                placeholder="Your Name"
+                value={formData.name}
+                onChange={onInputChange}
+                disabled={formStatus.type === 'loading'}
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="email">Email</label>
+              <input
+                type="email"
+                id="email"
+                className="form-control"
+                placeholder="name@example.com"
+                value={formData.email}
+                onChange={onInputChange}
+                disabled={formStatus.type === 'loading'}
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="message">Message</label>
+              <textarea
+                id="message"
+                className="form-control"
+                placeholder="Tell me about your project..."
+                value={formData.message}
+                onChange={onInputChange}
+                disabled={formStatus.type === 'loading'}
+              />
+            </div>
+
+            <button type="submit" className="btn-primary submit-btn" disabled={formStatus.type === 'loading'}>
+              {formStatus.type === 'loading' ? 'Sending...' : 'Send Message'}
+            </button>
+
+            {formStatus.text && (
+              <div className={`form-status ${formStatus.type}`}>{formStatus.text}</div>
+            )}
+          </form>
+        </div>
+      </div>
+    </>
+  );
+
+  // ── Fallback: original Contact section (mobile / reduced-motion).
+  if (!cinematic) {
+    return (
+      <section id="contact" className="section">
+        <ScrollReveal>{Inner}</ScrollReveal>
+      </section>
+    );
+  }
+
+  // ── Cinematic: Act VI — "Signal".
+  return (
+    <section id="contact" ref={scopeRef} className="scene scene-contact">
+      <div className="contact-void" aria-hidden="true" />
+      <div className="scene-contact__inner">{Inner}</div>
+    </section>
+  );
+}
