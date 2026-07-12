@@ -6,7 +6,6 @@ import BackgroundGrid from './components/BackgroundGrid';
 import CustomCursor from './components/CustomCursor';
 import SmoothScrollProvider from './animation/SmoothScrollProvider';
 import IntroVideo from './components/IntroVideo';
-import AmbientAudio from './components/AmbientAudio';
 import Home from './pages/Home';
 import AdminDashboard from './pages/AdminDashboard';
 
@@ -63,9 +62,6 @@ function App() {
     <Router>
       <SmoothScrollProvider paused={!introComplete}>
         <CustomCursor />
-
-        {/* Gentle synthesized background pad, starts once the site is revealed */}
-        <AmbientAudio active={introComplete} />
 
         {!introDismissed && (
           <IntroVideo

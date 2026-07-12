@@ -32,7 +32,9 @@ const SITE_READY_FALLBACK_MS = 12000;
 
 export default function IntroVideo({ onReveal, onComplete }) {
   const videoRef = useRef(null);
+  const unmuteRef = useRef(null);
   const [fadeOut, setFadeOut] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
 
   // Keep the callbacks in refs so the setup effect can run exactly once
   // (empty deps) regardless of parent re-renders — the video never restarts.
@@ -106,9 +108,15 @@ export default function IntroVideo({ onReveal, onComplete }) {
     // muted playback (always allowed) and unmute on the first user gesture.
     const gestureEvents = ['pointerdown', 'touchstart', 'keydown'];
     const unmuteOnGesture = () => {
-      if (videoEl && videoEl.muted) videoEl.muted = false;
+      if (videoEl) {
+        videoEl.muted = false;
+        videoEl.play().catch(() => {});
+      }
+      setIsMuted(false);
       gestureEvents.forEach((e) => window.removeEventListener(e, unmuteOnGesture));
     };
+
+    unmuteRef.current = unmuteOnGesture;
 
     if (videoEl) {
       videoEl.addEventListener('ended', handleEnded);
@@ -120,6 +128,7 @@ export default function IntroVideo({ onReveal, onComplete }) {
         playWithSound.catch(() => {
           // Unmuted autoplay blocked — play muted, unmute on first interaction.
           videoEl.muted = true;
+          setIsMuted(true);
           const mutedPlay = videoEl.play();
           if (mutedPlay && typeof mutedPlay.catch === 'function') {
             mutedPlay.catch(() => {});
@@ -162,7 +171,7 @@ export default function IntroVideo({ onReveal, onComplete }) {
   return (
     <div
       className={`intro-video ${fadeOut ? 'intro-video--fade-out' : ''}`}
-      aria-hidden="true"
+      aria-hidden={fadeOut}
     >
       <video
         ref={videoRef}
@@ -172,6 +181,16 @@ export default function IntroVideo({ onReveal, onComplete }) {
         playsInline
         preload="auto"
       />
+      {isMuted && (
+        <button
+          className="intro-video__unmute-btn"
+          onClick={() => unmuteRef.current?.()}
+          aria-label="Unmute video"
+        >
+          <span className="unmute-icon">🔊</span>
+          <span className="unmute-text">Tap to Unmute</span>
+        </button>
+      )}
     </div>
   );
 }
