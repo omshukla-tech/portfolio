@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   build: {
+    target: ['es2020', 'chrome87', 'safari14'],
     chunkSizeWarningLimit: 950,
     rollupOptions: {
       output: {

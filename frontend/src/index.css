@@ -106,7 +106,6 @@ body.light-mode {
 
 html {
   scroll-behavior: auto;
-  overflow-x: hidden;
   overflow-x: clip;
   overscroll-behavior-x: none;
   max-width: 100%;
@@ -120,7 +119,6 @@ body {
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.5;
   letter-spacing: -0.011em;
-  overflow-x: hidden;
   overflow-x: clip;
   overscroll-behavior-x: none;
   touch-action: pan-y;
@@ -1872,6 +1870,16 @@ html.cinematic-active body {
     background-clip: border-box;
     -webkit-text-fill-color: #e8edf6;
     color: #e8edf6;
+  }
+}
+@media (max-width: 900px), (pointer: coarse) {
+  /* Solid crisp text on all mobile/touch GPUs so clipped background-clip text never vanishes */
+  .monolith__half {
+    background: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    -webkit-text-fill-color: #edf1f8;
+    color: #edf1f8;
   }
 }
 .monolith__half--left {

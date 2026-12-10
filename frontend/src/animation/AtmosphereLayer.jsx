@@ -33,7 +33,7 @@ function supportsWebGL() {
  * toward each scene's `target`, so transitions feel connected, never snapped.
  */
 export default function AtmosphereLayer() {
-  const { cinematic } = useSceneDirector();
+  const { cinematic, reducedMotion } = useSceneDirector();
   const baseRef = useRef(null);
   const [showWebGL] = useState(() => (typeof window !== 'undefined' ? supportsWebGL() : false));
 
@@ -90,7 +90,7 @@ export default function AtmosphereLayer() {
     <>
       <div className="atmosphere-layer" ref={baseRef} aria-hidden="true">
         <div className="atmosphere-base" />
-        {showWebGL && (
+        {showWebGL && !reducedMotion && (
           <WebGLBoundary>
             <Suspense fallback={null}>
               <div className="atmosphere-webgl">

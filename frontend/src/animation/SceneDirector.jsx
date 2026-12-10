@@ -7,7 +7,7 @@ import React, {
 } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { trackPointer, resetAtmosphere } from './atmosphere';
+import { trackPointer } from './atmosphere';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
@@ -24,45 +24,38 @@ ScrollTrigger.config({ ignoreMobileResize: true });
  * keeping ScrollTrigger measurements fresh as fonts/layout settle.
  */
 
-const SceneDirectorContext = createContext({ cinematic: false });
+const SceneDirectorContext = createContext({ cinematic: true, reducedMotion: false });
 
 export function useSceneDirector() {
   return useContext(SceneDirectorContext);
 }
 
-function detectCinematic() {
+function detectReducedMotion() {
   if (typeof window === 'undefined') return false;
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  return !reduced;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 export default function SceneDirector({ children }) {
-  // Initialize synchronously so the correct layout renders on the first paint
-  // (no flash of the fallback hero before cinematic mode engages).
-  const [cinematic, setCinematic] = useState(detectCinematic);
+  // Always keep the unified dark portfolio experience active across desktop
+  // and mobile (even when Battery Saver / Remove Animations sets reduced motion),
+  // while exposing `reducedMotion` so continuous ambient effects stand down.
+  const cinematic = true;
+  const [reducedMotion, setReducedMotion] = useState(detectReducedMotion);
 
   useEffect(() => {
-    setCinematic(detectCinematic());
+    setReducedMotion(detectReducedMotion());
 
-    // Re-evaluate on reduced-motion changes.
-    const mqs = [
-      window.matchMedia('(prefers-reduced-motion: reduce)'),
-    ];
-    const onChange = () => setCinematic(detectCinematic());
-    mqs.forEach((mq) => mq.addEventListener('change', onChange));
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = () => setReducedMotion(detectReducedMotion());
+    mq.addEventListener('change', onChange);
 
-    return () => mqs.forEach((mq) => mq.removeEventListener('change', onChange));
+    return () => mq.removeEventListener('change', onChange);
   }, []);
 
   useEffect(() => {
-    if (!cinematic) {
-      resetAtmosphere();
-      return undefined;
-    }
-
     // Engage the cinematic dark palette (reversible — removed on cleanup).
     document.documentElement.classList.add('cinematic-active');
-    const untrack = trackPointer();
+    const untrack = reducedMotion ? () => {} : trackPointer();
 
     // Fonts and async content change layout heights; refresh pinned trigger
     // geometry once everything has settled and on width/orientation changes.
@@ -88,9 +81,9 @@ export default function SceneDirector({ children }) {
       clearTimeout(t);
       window.removeEventListener('resize', onResize);
     };
-  }, [cinematic]);
+  }, [reducedMotion]);
 
-  const value = useMemo(() => ({ cinematic }), [cinematic]);
+  const value = useMemo(() => ({ cinematic, reducedMotion }), [cinematic, reducedMotion]);
 
   return (
     <SceneDirectorContext.Provider value={value}>

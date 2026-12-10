@@ -9,6 +9,7 @@ import React, {
 import Lenis from 'lenis';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { shouldSkipIntro } from './introGate';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -45,8 +46,9 @@ export default function SmoothScrollProvider({ children, paused = false }) {
       '(prefers-reduced-motion: reduce)'
     ).matches;
 
-    // Reduced-motion users get plain native scroll — no inertia, no hijacking.
-    if (prefersReduced) {
+    // Mobile/touch and reduced-motion users keep 100% native OS touch/scroll
+    // momentum (no wheel/touch interception from Lenis).
+    if (prefersReduced || shouldSkipIntro()) {
       return undefined;
     }
 

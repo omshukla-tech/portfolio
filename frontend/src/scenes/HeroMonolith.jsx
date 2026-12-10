@@ -50,7 +50,7 @@ function HeroContent({ scrollTo }) {
 }
 
 export default function HeroMonolith() {
-  const { cinematic } = useSceneDirector();
+  const { cinematic, reducedMotion } = useSceneDirector();
   const { scrollTo } = useSmoothScroll();
   const scopeRef = useRef(null);
   const monolithRef = useRef(null);
@@ -104,7 +104,7 @@ export default function HeroMonolith() {
 
   // Ambient life: idle float + pointer parallax on the monolith (cinematic only).
   useEffect(() => {
-    if (!cinematic) return undefined;
+    if (!cinematic || reducedMotion) return undefined;
     const el = monolithRef.current;
     if (!el) return undefined;
 
@@ -130,7 +130,7 @@ export default function HeroMonolith() {
       gsap.ticker.remove(parallax);
       gsap.killTweensOf(el);
     };
-  }, [cinematic]);
+  }, [cinematic, reducedMotion]);
 
   // ── Fallback: your existing clean hero (mobile / reduced-motion / no-pointer).
   if (!cinematic) {
