@@ -51,11 +51,11 @@ export default function SmoothScrollProvider({ children, paused = false }) {
     }
 
     const instance = new Lenis({
-      duration: 1.1,
+      duration: 0.65,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // expo-out
       smoothWheel: true,
       syncTouch: false, // keep native momentum on touch devices
-      touchMultiplier: 1.6,
+      touchMultiplier: 1.2,
     });
 
     lenisRef.current = instance;

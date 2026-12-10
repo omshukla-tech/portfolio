@@ -43,7 +43,7 @@ export default function IntroVideo({ onReveal, onComplete }) {
   onRevealRef.current = onReveal;
   onCompleteRef.current = onComplete;
 
-  // Sync detection with SceneDirector's cinematic detection
+  // Intro video only plays on desktop fine-pointer devices without reduced motion.
   const detectCinematic = () => {
     if (typeof window === 'undefined') return false;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

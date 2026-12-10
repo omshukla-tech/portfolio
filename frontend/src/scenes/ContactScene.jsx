@@ -3,7 +3,8 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import ScrollReveal from '../components/ScrollReveal';
 import { useSceneDirector } from '../animation/SceneDirector';
-import { setAtmosphere } from '../animation/atmosphere';
+import { setAtmosphere, setActiveScene } from '../animation/atmosphere';
+import { useScrambleScope } from '../animation/useTextScramble';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -24,24 +25,50 @@ const CONTACT_ATMOSPHERE = {
 export default function ContactScene({ formData, formStatus, onInputChange, onSubmit }) {
   const { cinematic } = useSceneDirector();
   const scopeRef = useRef(null);
+  useScrambleScope(scopeRef, cinematic);
 
   useEffect(() => {
     if (!cinematic || !scopeRef.current) return undefined;
 
     const ctx = gsap.context(() => {
-      const tl = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } });
-      tl.to('.contact-void', { autoAlpha: 0, duration: 1.1 }, 0).from(
-        '.contact-emerge',
-        { autoAlpha: 0, y: 70, filter: 'blur(14px)', duration: 0.9, stagger: 0.14 },
-        0.2
-      );
+      const tl = gsap.timeline({ paused: true, defaults: { ease: 'power4.out' } });
+      tl.to('.contact-void', { autoAlpha: 0, duration: 0.85 }, 0)
+        .from(
+          '.contact-emerge--head',
+          { autoAlpha: 0, y: -90, rotationX: 65, scale: 0.85, filter: 'blur(12px)', duration: 0.85 },
+          0.06
+        )
+        .from(
+          '.contact-emerge--left',
+          { autoAlpha: 0, x: -140, y: 50, skewX: 10, rotationY: 28, filter: 'blur(12px)', duration: 0.95 },
+          0.14
+        )
+        .from(
+          '.contact-emerge--right',
+          { autoAlpha: 0, x: 140, y: 50, z: -220, rotationY: -45, rotationZ: 3, ease: 'elastic.out(1, 0.75)', filter: 'blur(14px)', duration: 1.15 },
+          0.18
+        );
 
       ScrollTrigger.create({
         trigger: scopeRef.current,
-        start: 'top 72%',
+        start: 'top 96%',
         once: true,
         onEnter: () => {
           tl.play();
+          setActiveScene('contact');
+          setAtmosphere(CONTACT_ATMOSPHERE);
+        },
+      });
+
+      ScrollTrigger.create({
+        trigger: scopeRef.current,
+        start: 'top 65%',
+        onEnter: () => {
+          setActiveScene('contact');
+          setAtmosphere(CONTACT_ATMOSPHERE);
+        },
+        onEnterBack: () => {
+          setActiveScene('contact');
           setAtmosphere(CONTACT_ATMOSPHERE);
         },
       });
@@ -52,13 +79,13 @@ export default function ContactScene({ formData, formStatus, onInputChange, onSu
 
   const Inner = (
     <>
-      <div className="contact-emerge">
+      <div className="contact-emerge contact-emerge--head">
         <span className="section-label">05 / Connection</span>
         <h2 className="section-title">Get In Touch</h2>
       </div>
 
       <div className="contact-container">
-        <div className="contact-emerge">
+        <div className="contact-emerge contact-emerge--left">
           <h3 className="contact-info-title">Let&apos;s build something exceptional.</h3>
           <p className="contact-info-desc">
             I&apos;m always open to discussing new projects, API design setups, web security simulations, or full-stack backend roles. Feel free to shoot a message.
@@ -84,7 +111,7 @@ export default function ContactScene({ formData, formStatus, onInputChange, onSu
           </div>
         </div>
 
-        <div className="glass-panel contact-form contact-emerge">
+        <div className="glass-panel contact-form contact-emerge contact-emerge--right">
           <form onSubmit={onSubmit}>
             <div className="form-group">
               <label htmlFor="name">Name</label>

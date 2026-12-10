@@ -56,7 +56,7 @@ export default function HeroMonolith() {
   const monolithRef = useRef(null);
 
   const distance = useMemo(
-    () => (typeof window !== 'undefined' ? Math.round(window.innerHeight * 1.6) : 1200),
+    () => (typeof window !== 'undefined' ? Math.round(window.innerHeight * 0.9) : 760),
     []
   );
 
@@ -66,29 +66,37 @@ export default function HeroMonolith() {
     {
       enabled: cinematic,
       distance,
+      start: 'top top',
       atmosphere: HERO_ATMOSPHERE,
-      fadeIn: false, // first scene must be visible at load (scroll progress 0)
+      fadeIn: false,
+      fadeOut: false,
       build: (tl) => {
         tl
-          // The scroll cue retreats immediately.
-          .to('.scene-hero__cue', { autoAlpha: 0, duration: 0.08 }, 0)
-          // Gates split down the seam and swing apart into depth.
-          .to('.monolith__half--left', { xPercent: -125, z: 240, rotationY: 24, ease: 'power2.in' }, 0)
-          .to('.monolith__half--right', { xPercent: 125, z: 240, rotationY: -24, ease: 'power2.in' }, 0)
-          .to('.monolith__half', { autoAlpha: 0.15, ease: 'power1.in' }, 0.45)
-          // Camera dollies forward between the parting halves.
-          .to('.hero-stage', { scale: 1.45, ease: 'power1.in' }, 0)
-          // The real intro emerges from the dark depth behind the gates…
+          // The scroll cue retreats immediately on first scroll.
+          .to('.scene-hero__cue', { autoAlpha: 0, y: 18, duration: 0.08 }, 0)
+          // Portal shockwave ring bursts outward right as gates tear open.
+          .fromTo(
+            '.hero-portal-ring',
+            { autoAlpha: 0, scale: 0.2 },
+            { autoAlpha: 0.85, scale: 1.8, ease: 'power2.out', duration: 0.42 },
+            0.02
+          )
+          .to('.hero-portal-ring', { autoAlpha: 0, scale: 3.6, ease: 'power1.in', duration: 0.36 }, 0.44)
+          // Gates split immediately (power2.out reacts on the 1st pixel of scroll).
+          .to('.monolith__half--left', { xPercent: -155, z: 520, rotationY: 62, rotationX: 12, rotationZ: -10, scale: 1.35, ease: 'power2.out' }, 0)
+          .to('.monolith__half--right', { xPercent: 155, z: 520, rotationY: -62, rotationX: -12, rotationZ: 10, scale: 1.35, ease: 'power2.out' }, 0)
+          .to('.monolith__half', { autoAlpha: 0.1, ease: 'power1.in' }, 0.38)
+          // Scale the monolith forward without scaling the reveal text past viewport edges.
+          .to('.monolith', { scale: 1.45, ease: 'power2.out' }, 0)
+          // The real intro rockets out of deep 3D space right from the start of scroll.
           .fromTo(
             '.scene-hero__reveal',
-            { autoAlpha: 0, z: -280, filter: 'blur(16px)' },
-            { autoAlpha: 1, z: 0, filter: 'blur(0px)', ease: 'power2.out', duration: 0.5 },
-            0.18
+            { autoAlpha: 0, z: -600, rotationX: 22, scale: 0.72, clipPath: 'circle(0% at 50% 50%)', filter: 'blur(22px)' },
+            { autoAlpha: 1, z: 0, rotationX: 0, scale: 1, clipPath: 'circle(100% at 50% 50%)', filter: 'blur(0px)', ease: 'power3.out', duration: 0.56 },
+            0.03
           )
-          // …then recedes back into darkness as we push through.
-          .to('.scene-hero__reveal', { autoAlpha: 0, z: 160, filter: 'blur(10px)', ease: 'power2.in', duration: 0.3 }, 0.74)
-          // Void closes over everything, handing off to the next scene.
-          .fromTo('.scene-hero__void', { autoAlpha: 0 }, { autoAlpha: 1, ease: 'power2.in', duration: 0.4 }, 0.6);
+          // Subtle atmospheric edge vignette at the handoff without blacking out content.
+          .fromTo('.scene-hero__void', { autoAlpha: 0 }, { autoAlpha: 0.35, ease: 'power2.in', duration: 0.3 }, 0.7);
       },
     },
     [cinematic, distance]
@@ -145,6 +153,7 @@ export default function HeroMonolith() {
   return (
     <section id="home" ref={scopeRef} className="scene scene-hero">
       <div className="hero-stage">
+        <div className="hero-portal-ring" aria-hidden="true" />
         <div className="monolith" ref={monolithRef} aria-hidden="true">
           <span className="monolith__half monolith__half--left">{WORDMARK}</span>
           <span className="monolith__half monolith__half--right">{WORDMARK}</span>

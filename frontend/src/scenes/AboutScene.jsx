@@ -2,6 +2,7 @@ import React, { useMemo, useRef } from 'react';
 import ScrollReveal from '../components/ScrollReveal';
 import { useSceneDirector } from '../animation/SceneDirector';
 import useScene from '../animation/useScene';
+import { useScrambleScope } from '../animation/useTextScramble';
 
 // Act II atmosphere: the blue void cools into a calm teal "studio" — a clear
 // palette change from the hero. `from` matches the hero's end for continuity.
@@ -42,9 +43,10 @@ function AboutCopy() {
 export default function AboutScene() {
   const { cinematic } = useSceneDirector();
   const scopeRef = useRef(null);
+  useScrambleScope(scopeRef, cinematic);
 
   const distance = useMemo(
-    () => (typeof window !== 'undefined' ? Math.round(window.innerHeight * 1.5) : 1200),
+    () => (typeof window !== 'undefined' ? Math.round(window.innerHeight * 0.6) : 520),
     []
   );
 
@@ -54,46 +56,45 @@ export default function AboutScene() {
       enabled: cinematic,
       distance,
       atmosphere: ABOUT_ATMOSPHERE,
-      build: (tl) => {
-        // The giant ghost word parallaxes slowly across the whole scene.
-        tl.fromTo(
-          '.about-ghost',
-          { xPercent: 8, autoAlpha: 0 },
-          { xPercent: -10, autoAlpha: 1, ease: 'none', duration: 1 },
-          0
-        );
-
-        // The editorial block pans in from the left like a tracking shot…
-        tl.fromTo(
-          '.scene-about__head',
-          { xPercent: -130, autoAlpha: 0, filter: 'blur(12px)' },
-          { xPercent: 0, autoAlpha: 1, filter: 'blur(0px)', ease: 'power3.out', duration: 0.4 },
-          0.05
-        )
+      buildEnter: (enterTl) => {
+        enterTl
+          .fromTo(
+            '.about-ghost',
+            { xPercent: 30, yPercent: 18, scale: 1.24, rotation: 6, autoAlpha: 0 },
+            { xPercent: 0, yPercent: 0, scale: 1, rotation: 0, autoAlpha: 1, ease: 'none', duration: 1 },
+            0
+          )
+          .fromTo(
+            '.scene-about__head',
+            { clipPath: 'inset(0 100% 0 0)', xPercent: -60, y: -35, rotationY: 22, skewX: -8, autoAlpha: 0, filter: 'blur(10px)' },
+            { clipPath: 'inset(0 0% 0 0)', xPercent: 0, y: 0, rotationY: 0, skewX: 0, autoAlpha: 1, filter: 'blur(0px)', ease: 'power3.out', duration: 0.65 },
+            0
+          )
           .fromTo(
             '.about-lead',
-            { xPercent: -90, autoAlpha: 0 },
-            { xPercent: 0, autoAlpha: 1, ease: 'power3.out', duration: 0.4 },
-            0.16
+            { xPercent: -75, y: 50, rotationY: 65, transformOrigin: 'left center', autoAlpha: 0 },
+            { xPercent: 0, y: 0, rotationY: 0, autoAlpha: 1, ease: 'power3.out', duration: 0.72 },
+            0.1
           )
           .fromTo(
             '.about-text',
-            { xPercent: -60, autoAlpha: 0, filter: 'blur(10px)' },
-            { xPercent: 0, autoAlpha: 1, filter: 'blur(0px)', ease: 'power3.out', duration: 0.45 },
-            0.26
+            { xPercent: 75, y: -40, rotationY: -65, transformOrigin: 'right center', autoAlpha: 0, filter: 'blur(10px)' },
+            { xPercent: 0, y: 0, rotationY: 0, autoAlpha: 1, filter: 'blur(0px)', ease: 'power3.out', duration: 0.75 },
+            0.14
           )
           .fromTo(
             '.scene-about__rule',
             { scaleY: 0 },
-            { scaleY: 1, ease: 'power2.out', duration: 0.4, transformOrigin: 'top center' },
-            0.18
-          )
-          // …rests so it is readable, then drifts away to hand off to Act III.
-          .to(
-            '.scene-about__editorial',
-            { xPercent: 14, autoAlpha: 0, filter: 'blur(8px)', ease: 'power2.in', duration: 0.22 },
-            0.82
+            { scaleY: 1, ease: 'power2.out', duration: 0.65, transformOrigin: 'center center' },
+            0.2
           );
+      },
+      build: (tl) => {
+        tl.to(
+          '.about-ghost',
+          { xPercent: -14, scale: 0.96, ease: 'none', duration: 1 },
+          0
+        );
       },
     },
     [cinematic, distance]

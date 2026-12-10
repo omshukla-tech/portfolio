@@ -4,6 +4,16 @@ export default function ScrollReveal({ children, className = '' }) {
   const ref = useRef(null);
 
   useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+
+    const vh = window.innerHeight || document.documentElement.clientHeight;
+    const rect = el.getBoundingClientRect();
+    if (rect.top < vh + 60 && rect.bottom > -60) {
+      el.classList.add('revealed');
+      return undefined;
+    }
+
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
@@ -12,18 +22,15 @@ export default function ScrollReveal({ children, className = '' }) {
         }
       },
       {
-        threshold: 0.05, // triggers early for a smoother feel
+        rootMargin: '60px 0px 60px 0px',
+        threshold: 0,
       }
     );
 
-    if (ref.current) {
-      observer.observe(ref.current);
-    }
+    observer.observe(el);
 
     return () => {
-      if (ref.current) {
-        observer.unobserve(ref.current);
-      }
+      observer.unobserve(el);
     };
   }, []);
 

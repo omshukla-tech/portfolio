@@ -1,7 +1,7 @@
 import { useLayoutEffect } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { setAtmosphere, blendAtmosphere } from './atmosphere';
+import { setAtmosphere, blendAtmosphere, setActiveScene } from './atmosphere';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -27,48 +27,67 @@ gsap.registerPlugin(ScrollTrigger);
  */
 export default function useScene(
   scopeRef,
-  { enabled, distance, atmosphere, build, fadeIn = true, fadeOut = true },
+  { enabled, distance, atmosphere, build, buildEnter, start = 'top top', fadeIn = false, fadeOut = false },
   deps = []
 ) {
   useLayoutEffect(() => {
     if (!enabled || !scopeRef.current) return undefined;
 
     const ctx = gsap.context((self) => {
+      if (buildEnter) {
+        const enterTl = gsap.timeline({
+          scrollTrigger: {
+            trigger: scopeRef.current,
+            start: 'top 95%',
+            end: 'top 5%',
+            scrub: 0.65,
+            invalidateOnRefresh: true,
+            onEnter: () => setActiveScene(scopeRef.current?.id),
+          },
+        });
+        buildEnter(enterTl, self);
+      }
+
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: scopeRef.current,
-          start: 'top top',
+          start,
           end:
             typeof distance === 'function'
               ? () => `+=${distance()}`
               : `+=${distance}`,
-          scrub: 1,
+          scrub: 0.15,
           pin: true,
           pinSpacing: true, // each scene owns a unique, sequential scroll range
-          anticipatePin: 0, // never engage a pin before its start
+          anticipatePin: 1, // lock pin cleanly without jumping on first scroll
           invalidateOnRefresh: true,
+          onEnter: () => setActiveScene(scopeRef.current?.id),
+          onEnterBack: () => setActiveScene(scopeRef.current?.id),
           onUpdate: atmosphere
-            ? (st) =>
+            ? (st) => {
+                setActiveScene(scopeRef.current?.id);
                 setAtmosphere(
                   blendAtmosphere(atmosphere.from, atmosphere.to, st.progress)
-                )
+                );
+              }
             : undefined,
         },
       });
 
       build(tl, self);
 
-      // Fade envelope (added AFTER build so it brackets the full timeline).
+      // Optional fade envelope (disabled by default so transitions never leave
+      // blank 100vh voids between unpinning and the next pin).
       const el = scopeRef.current;
       const dur = tl.totalDuration() || 1;
       if (fadeOut) {
-        tl.to(el, { autoAlpha: 0, ease: 'power1.in', duration: dur * 0.12 }, dur * 0.88);
+        tl.to(el, { autoAlpha: 0, ease: 'power1.in', duration: dur * 0.05 }, dur * 0.95);
       }
       if (fadeIn) {
         tl.fromTo(
           el,
           { autoAlpha: 0 },
-          { autoAlpha: 1, ease: 'power1.out', duration: dur * 0.1 },
+          { autoAlpha: 1, ease: 'power1.out', duration: dur * 0.04 },
           0
         );
       }

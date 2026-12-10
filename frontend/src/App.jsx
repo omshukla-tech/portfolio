@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Header from './components/Header';
 import Footer from './components/Footer';
@@ -7,23 +7,24 @@ import CustomCursor from './components/CustomCursor';
 import SmoothScrollProvider from './animation/SmoothScrollProvider';
 import IntroVideo from './components/IntroVideo';
 import Home from './pages/Home';
-import AdminDashboard from './pages/AdminDashboard';
+
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 
 function App() {
-  // Sync detection with SceneDirector's cinematic detection
-  const detectCinematic = () => {
-    if (typeof window === 'undefined') return false;
+  // Skip the blocking intro video on mobile/touch or reduced-motion so phone
+  // visitors land directly on the website.
+  const shouldSkipIntro = () => {
+    if (typeof window === 'undefined') return true;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const coarse = window.matchMedia('(pointer: coarse)').matches;
     const small = window.matchMedia('(max-width: 900px)').matches;
-    return !reduced && !coarse && !small;
+    return reduced || coarse || small;
   };
 
   const isMobileOrSeen = () => {
     if (typeof window === 'undefined') return false;
     const seen = sessionStorage.getItem('introSeen') === 'true';
-    const isMobile = !detectCinematic();
-    return seen || isMobile;
+    return seen || shouldSkipIntro();
   };
 
   // `introComplete` reveals the portfolio (opacity 1); `introDismissed`
@@ -34,21 +35,19 @@ function App() {
   const [introDismissed, setIntroDismissed] = useState(isMobileOrSeen);
 
   useEffect(() => {
-    const isMobile = !detectCinematic();
     const seen = sessionStorage.getItem('introSeen') === 'true';
-    if (seen || isMobile) {
+    if (seen || shouldSkipIntro()) {
       setIntroComplete(true);
       setIntroDismissed(true);
     }
 
-    // Re-evaluate on resize/orientation changes (like SceneDirector)
     const mqs = [
       window.matchMedia('(prefers-reduced-motion: reduce)'),
       window.matchMedia('(pointer: coarse)'),
       window.matchMedia('(max-width: 900px)'),
     ];
     const onChange = () => {
-      if (!detectCinematic()) {
+      if (shouldSkipIntro()) {
         setIntroComplete(true);
         setIntroDismissed(true);
       }
@@ -77,10 +76,12 @@ function App() {
           <BackgroundGrid />
           <Header />
           <main style={{ minHeight: 'calc(100vh - 120px)' }}>
-            <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/admin" element={<AdminDashboard />} />
-            </Routes>
+            <Suspense fallback={null}>
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/admin" element={<AdminDashboard />} />
+              </Routes>
+            </Suspense>
           </main>
           <Footer />
         </div>

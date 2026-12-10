@@ -1,8 +1,9 @@
-import React, { Suspense, lazy, useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { getAtmosphereStore } from './atmosphere';
 import { useSceneDirector } from './SceneDirector';
 import WebGLBoundary from './WebGLBoundary';
+import SectionEmblem from '../components/SectionEmblem';
 
 // Code-split: the whole three.js bundle only downloads on capable devices.
 const DustCanvas = lazy(() => import('./DustCanvas'));
@@ -34,14 +35,12 @@ function supportsWebGL() {
 export default function AtmosphereLayer() {
   const { cinematic } = useSceneDirector();
   const baseRef = useRef(null);
-  const webglRef = useRef(false);
-
-  useEffect(() => {
-    webglRef.current = supportsWebGL();
-  }, []);
+  const [showWebGL] = useState(() => (typeof window !== 'undefined' ? supportsWebGL() : false));
 
   useEffect(() => {
     const store = getAtmosphereStore();
+    let lastScrollY = window.scrollY;
+    let signedSkew = 0;
 
     const ease = () => {
       const { current, target, pointer, pointerTarget } = store;
@@ -53,6 +52,19 @@ export default function AtmosphereLayer() {
       current.dustSpeed += (target.dustSpeed - current.dustSpeed) * k;
       pointer.x += (pointerTarget.x - pointer.x) * 0.08;
       pointer.y += (pointerTarget.y - pointer.y) * 0.08;
+
+      const sy = window.scrollY;
+      const delta = sy - lastScrollY;
+      lastScrollY = sy;
+      const vel = Math.min(Math.abs(delta) / 48, 1.5);
+      store.warp += (vel - store.warp) * 0.12;
+
+      const targetSkew = Math.max(-2.2, Math.min(2.2, delta * 0.045));
+      signedSkew += (targetSkew - signedSkew) * 0.14;
+
+      const root = document.documentElement;
+      root.style.setProperty('--chroma', `${(store.warp * 4.5).toFixed(2)}px`);
+      root.style.setProperty('--scroll-skew', `${signedSkew.toFixed(3)}deg`);
 
       const el = baseRef.current;
       if (el) {
@@ -74,20 +86,21 @@ export default function AtmosphereLayer() {
   // its existing BackgroundGrid are used untouched — render no atmosphere.
   if (!cinematic) return null;
 
-  const showWebGL = webglRef.current;
-
   return (
-    <div className="atmosphere-layer" ref={baseRef} aria-hidden="true">
-      <div className="atmosphere-base" />
-      {showWebGL && (
-        <WebGLBoundary>
-          <Suspense fallback={null}>
-            <div className="atmosphere-webgl">
-              <DustCanvas />
-            </div>
-          </Suspense>
-        </WebGLBoundary>
-      )}
-    </div>
+    <>
+      <div className="atmosphere-layer" ref={baseRef} aria-hidden="true">
+        <div className="atmosphere-base" />
+        {showWebGL && (
+          <WebGLBoundary>
+            <Suspense fallback={null}>
+              <div className="atmosphere-webgl">
+                <DustCanvas />
+              </div>
+            </Suspense>
+          </WebGLBoundary>
+        )}
+      </div>
+      <SectionEmblem />
+    </>
   );
 }

@@ -22,9 +22,18 @@ export default function CustomCursor() {
   const dotRef = useRef(null);
   const ringRef = useRef(null);
   const labelRef = useRef(null);
-  // Initialize synchronously so the cursor DOM exists on the first paint —
-  // otherwise the effect below would wire GSAP to null refs and nothing shows.
-  const [enabled] = useState(detectPointer);
+  const [enabled, setEnabled] = useState(detectPointer);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mqs = [
+      window.matchMedia('(prefers-reduced-motion: reduce)'),
+      window.matchMedia('(pointer: fine)'),
+    ];
+    const onChange = () => setEnabled(detectPointer());
+    mqs.forEach((mq) => mq.addEventListener('change', onChange));
+    return () => mqs.forEach((mq) => mq.removeEventListener('change', onChange));
+  }, []);
 
   useEffect(() => {
     if (!enabled) return undefined;

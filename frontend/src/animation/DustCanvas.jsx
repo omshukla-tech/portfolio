@@ -16,15 +16,21 @@ const COUNT = 1500;
 const vertexShader = /* glsl */ `
   uniform float uTime;
   uniform float uSpeed;
+  uniform float uWarp;
   attribute float aRandom;
   varying float vFade;
   void main() {
     vec3 p = position;
-    p.y = mod(p.y + uTime * uSpeed * (0.5 + aRandom) + 5.0, 10.0) - 5.0;
-    p.x += sin(uTime * 0.2 + aRandom * 6.2831) * 0.25;
+    p.y = mod(p.y + uTime * (uSpeed + uWarp * 0.35) * (0.5 + aRandom) + 5.0, 10.0) - 5.0;
+    float swirl = uWarp * (0.35 + aRandom * 0.6);
+    float s = sin(swirl);
+    float c = cos(swirl);
+    p.xy = mat2(c, -s, s, c) * p.xy;
+    p.x += sin(uTime * 0.25 + aRandom * 6.2831) * (0.25 + uWarp * 0.22);
+    p.z = mod(p.z + uWarp * 2.4 * (0.4 + aRandom) + 6.0, 8.0) - 6.0;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = (18.0 + aRandom * 42.0) / -mv.z;
+    gl_PointSize = ((18.0 + aRandom * 42.0) * (1.0 + uWarp * 0.75)) / -mv.z;
     vFade = clamp(1.0 - (-mv.z) / 13.0, 0.0, 1.0);
   }
 `;
@@ -59,6 +65,7 @@ function Dust() {
     () => ({
       uTime: { value: 0 },
       uSpeed: { value: 0.05 },
+      uWarp: { value: 0 },
       uOpacity: { value: 0 },
       uColor: { value: new THREE.Color(0.16, 0.59, 1.0) },
     }),
@@ -66,11 +73,12 @@ function Dust() {
   );
 
   useFrame((state, delta) => {
-    const { current, pointer } = getAtmosphereStore();
+    const { current, pointer, warp } = getAtmosphereStore();
     const u = uniforms;
     u.uTime.value += delta;
     u.uSpeed.value = current.dustSpeed;
-    u.uOpacity.value = current.dust;
+    u.uWarp.value = warp;
+    u.uOpacity.value = Math.min(1, current.dust + warp * 0.25);
     u.uColor.value.setRGB(current.accent[0], current.accent[1], current.accent[2]);
 
     const cam = state.camera;

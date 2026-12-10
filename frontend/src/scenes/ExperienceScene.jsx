@@ -2,10 +2,12 @@ import React, { useMemo, useRef } from 'react';
 import ScrollReveal from '../components/ScrollReveal';
 import { useSceneDirector } from '../animation/SceneDirector';
 import useScene from '../animation/useScene';
+import { useScrambleScope } from '../animation/useTextScramble';
 
-// Act V atmosphere: a cool cyan "blueprint" — the record of the work.
+// Act III atmosphere: a cool cyan "blueprint" — the record of the work.
+// `from` matches About's `to` for seamless color continuity.
 const EXPERIENCE_ATMOSPHERE = {
-  from: { bg: [0.05, 0.03, 0.02], fog: 0.28, dust: 0.45, dustSpeed: 0.07, accent: [1.0, 0.55, 0.2] },
+  from: { bg: [0.02, 0.03, 0.04], fog: 0.3, dust: 0.5, dustSpeed: 0.08, accent: [0.12, 0.78, 0.7] },
   to: { bg: [0.01, 0.03, 0.05], fog: 0.32, dust: 0.5, dustSpeed: 0.06, accent: [0.2, 0.7, 0.95] },
 };
 
@@ -36,9 +38,10 @@ const ENTRIES = [
 export default function ExperienceScene() {
   const { cinematic } = useSceneDirector();
   const scopeRef = useRef(null);
+  useScrambleScope(scopeRef, cinematic);
 
   const distance = useMemo(
-    () => (typeof window !== 'undefined' ? Math.round(window.innerHeight * 1.4) : 1000),
+    () => (typeof window !== 'undefined' ? Math.round(window.innerHeight * 0.65) : 560),
     []
   );
 
@@ -48,30 +51,58 @@ export default function ExperienceScene() {
       enabled: cinematic,
       distance,
       atmosphere: EXPERIENCE_ATMOSPHERE,
+      buildEnter: (enterTl) => {
+        enterTl
+          .fromTo(
+            '.record__title',
+            { autoAlpha: 0, x: 90, y: -60, z: -120, rotationX: -55 },
+            { autoAlpha: 1, x: 0, y: 0, z: 0, rotationX: 0, ease: 'power3.out', duration: 0.6 },
+            0
+          )
+          .fromTo(
+            '.record__spine-fill',
+            { scaleY: 0 },
+            { scaleY: 0.45, ease: 'none', transformOrigin: 'top center', duration: 1 },
+            0.08
+          );
+
+        if (ENTRIES.length > 0) {
+          enterTl
+            .fromTo(
+              '.record__entry[data-i="0"]',
+              { autoAlpha: 0, x: 160, z: -180, rotationY: -75, rotationZ: 3, scale: 0.85, filter: 'blur(12px)' },
+              { autoAlpha: 1, x: 0, z: 0, rotationY: 0, rotationZ: 0, scale: 1, filter: 'blur(0px)', ease: 'power3.out', duration: 0.72 },
+              0.18
+            )
+            .fromTo(
+              '.record__year[data-i="0"]',
+              { autoAlpha: 0, scale: 2.4, x: 90, rotation: 12 },
+              { autoAlpha: 0.16, scale: 1, x: 0, rotation: 0, ease: 'power2.out', duration: 0.72 },
+              0.18
+            );
+        }
+      },
       build: (tl) => {
-        tl.fromTo(
-          '.record__title',
-          { autoAlpha: 0, y: 40 },
-          { autoAlpha: 1, y: 0, ease: 'power3.out', duration: 0.2 },
+        tl.to(
+          '.record__spine-fill',
+          { scaleY: 1, ease: 'none', transformOrigin: 'top center', duration: 1 },
           0
         );
-        tl.fromTo(
-          '.record__spine-fill',
-          { scaleY: 0 },
-          { scaleY: 1, ease: 'none', transformOrigin: 'top center', duration: 1 },
-          0.05
-        );
-        ENTRIES.forEach((_, i) => {
-          const at = 0.18 + i * 0.4;
+
+        const remaining = ENTRIES.slice(1);
+        remaining.forEach((_, idx) => {
+          const i = idx + 1;
+          const dir = i % 2 === 1 ? -1 : 1;
+          const at = (idx / Math.max(remaining.length, 1)) * 0.52;
           tl.fromTo(
             `.record__entry[data-i="${i}"]`,
-            { autoAlpha: 0, x: 70, filter: 'blur(10px)' },
-            { autoAlpha: 1, x: 0, filter: 'blur(0px)', ease: 'power3.out', duration: 0.32 },
+            { autoAlpha: 0, x: dir * 160, z: -180, rotationY: -dir * 75, rotationZ: dir * 3, scale: 0.85, filter: 'blur(12px)' },
+            { autoAlpha: 1, x: 0, z: 0, rotationY: 0, rotationZ: 0, scale: 1, filter: 'blur(0px)', ease: 'power3.out', duration: 0.65 },
             at
           ).fromTo(
             `.record__year[data-i="${i}"]`,
-            { autoAlpha: 0, scale: 1.4 },
-            { autoAlpha: 0.16, scale: 1, ease: 'power2.out', duration: 0.32 },
+            { autoAlpha: 0, scale: 2.4, x: -dir * 70, rotation: -dir * 12 },
+            { autoAlpha: 0.16, scale: 1, x: 0, rotation: 0, ease: 'power2.out', duration: 0.65 },
             at
           );
         });
@@ -85,7 +116,7 @@ export default function ExperienceScene() {
     return (
       <section id="journey" className="section">
         <ScrollReveal>
-          <span className="section-label reveal-hidden">04 / Experience</span>
+          <span className="section-label reveal-hidden">02 / Experience</span>
           <h2 className="section-title reveal-hidden">Professional Journey</h2>
           <div className="timeline">
             {ENTRIES.map((e) => (
@@ -107,7 +138,7 @@ export default function ExperienceScene() {
   return (
     <section id="journey" ref={scopeRef} className="scene scene-record">
       <div className="record__title">
-        <span className="section-label">04 / Experience</span>
+        <span className="section-label">02 / Experience</span>
         <h2 className="scene-record__title">Professional Journey</h2>
       </div>
 

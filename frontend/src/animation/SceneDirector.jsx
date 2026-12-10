@@ -10,6 +10,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { trackPointer, resetAtmosphere } from './atmosphere';
 
 gsap.registerPlugin(ScrollTrigger);
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 /**
  * SceneDirector — the conductor of the scroll-driven film.
@@ -32,9 +33,7 @@ export function useSceneDirector() {
 function detectCinematic() {
   if (typeof window === 'undefined') return false;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const coarse = window.matchMedia('(pointer: coarse)').matches;
-  const small = window.matchMedia('(max-width: 900px)').matches;
-  return !reduced && !coarse && !small;
+  return !reduced;
 }
 
 export default function SceneDirector({ children }) {
@@ -45,12 +44,9 @@ export default function SceneDirector({ children }) {
   useEffect(() => {
     setCinematic(detectCinematic());
 
-    // Re-evaluate on resize/orientation so rotating a tablet or shrinking the
-    // window cleanly switches between cinematic and the safe vertical layout.
+    // Re-evaluate on reduced-motion changes.
     const mqs = [
       window.matchMedia('(prefers-reduced-motion: reduce)'),
-      window.matchMedia('(pointer: coarse)'),
-      window.matchMedia('(max-width: 900px)'),
     ];
     const onChange = () => setCinematic(detectCinematic());
     mqs.forEach((mq) => mq.addEventListener('change', onChange));

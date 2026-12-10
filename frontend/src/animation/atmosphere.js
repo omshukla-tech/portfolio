@@ -25,7 +25,22 @@ const store = {
   target: { ...RESTING_ATMOSPHERE },
   pointer: { x: 0, y: 0 }, // normalized -1..1, eased
   pointerTarget: { x: 0, y: 0 },
+  warp: 0, // scroll-velocity warp intensity 0..1.5
+  activeScene: 'home',
 };
+
+const sceneListeners = new Set();
+
+export function setActiveScene(sceneId) {
+  if (!sceneId || store.activeScene === sceneId) return;
+  store.activeScene = sceneId;
+  sceneListeners.forEach((fn) => fn(sceneId));
+}
+
+export function subscribeActiveScene(fn) {
+  sceneListeners.add(fn);
+  return () => sceneListeners.delete(fn);
+}
 
 export function setAtmosphere(partial) {
   Object.assign(store.target, partial);

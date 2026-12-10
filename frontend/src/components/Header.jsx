@@ -88,13 +88,18 @@ export default function Header() {
               </a>
             </li>
             <li>
-              <a href="#skills" onClick={(e) => handleNavClick(e, 'skills')} className="nav-link">
-                Skills
+              <a href="#journey" onClick={(e) => handleNavClick(e, 'journey')} className="nav-link">
+                Journey
               </a>
             </li>
             <li>
               <a href="#projects" onClick={(e) => handleNavClick(e, 'projects')} className="nav-link">
                 Projects
+              </a>
+            </li>
+            <li>
+              <a href="#skills" onClick={(e) => handleNavClick(e, 'skills')} className="nav-link">
+                Skills
               </a>
             </li>
             <li>
@@ -170,11 +175,11 @@ export default function Header() {
             </li>
             <li>
               <a 
-                href="#skills" 
-                onClick={(e) => { handleNavClick(e, 'skills'); setIsMenuOpen(false); }} 
+                href="#journey" 
+                onClick={(e) => { handleNavClick(e, 'journey'); setIsMenuOpen(false); }} 
                 className="mobile-nav-link"
               >
-                Skills
+                Journey
               </a>
             </li>
             <li>
@@ -184,6 +189,15 @@ export default function Header() {
                 className="mobile-nav-link"
               >
                 Projects
+              </a>
+            </li>
+            <li>
+              <a 
+                href="#skills" 
+                onClick={(e) => { handleNavClick(e, 'skills'); setIsMenuOpen(false); }} 
+                className="mobile-nav-link"
+              >
+                Skills
               </a>
             </li>
             <li>

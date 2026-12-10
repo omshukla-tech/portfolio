@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import SceneDirector from '../animation/SceneDirector';
+import SceneDirector, { useSceneDirector } from '../animation/SceneDirector';
 import AtmosphereLayer from '../animation/AtmosphereLayer';
 import HeroMonolith from '../scenes/HeroMonolith';
 import AboutScene from '../scenes/AboutScene';
@@ -15,7 +15,7 @@ const fallbackProjects = [
     id: 1,
     name: "Vlog Verse - Real-Time Blog Website",
     bio: "A full-stack blogging platform built with Flask, SQLAlchemy, and PostgreSQL. Features secure user authentication, email OTP verification, password recovery, trending posts, a role-based admin panel, and an elegant glassmorphism UI.",
-    img: "https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=800&q=80",
+    img: "https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=800&q=80&auto=format",
     previewLink: "#",
     codeLink: "https://github.com/omshukla-tech/vlog-verse"
   },
@@ -23,7 +23,7 @@ const fallbackProjects = [
     id: 2,
     name: "Online Job Portal System",
     bio: "A dual-interface platform for employers and job seekers built with Flask, SQLAlchemy, and PostgreSQL (Neon). Features secure Role-Based Access Control (RBAC), password hashing, resume uploads, advanced job filtering, and Vercel serverless deployment.",
-    img: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=800&q=80",
+    img: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=800&q=80&auto=format",
     previewLink: "#",
     codeLink: "https://github.com/omshukla-tech/job-portal"
   }
@@ -58,6 +58,64 @@ const fallbackSkills = [
   { id: 17, name: "Simplilearn Python for Beginners", category: "certification", icon_class: "fas fa-certificate" }
 ];
 
+function FallbackRevealCoordinator({ projects, skills }) {
+  const { cinematic } = useSceneDirector();
+
+  useEffect(() => {
+    if (cinematic) return undefined;
+
+    const vh = window.innerHeight || document.documentElement.clientHeight;
+
+    const revealObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('active');
+            revealObserver.unobserve(entry.target);
+          }
+        });
+      },
+      { rootMargin: '60px 0px 60px 0px', threshold: 0 }
+    );
+
+    const focusObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('focused');
+          } else {
+            entry.target.classList.remove('focused');
+          }
+        });
+      },
+      {
+        rootMargin: '-20% 0px -20% 0px',
+        threshold: 0.1,
+      }
+    );
+
+    const revealElements = document.querySelectorAll('.reveal-hidden');
+    revealElements.forEach((el) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.top < vh + 60 && rect.bottom > -60) {
+        el.classList.add('active');
+      } else {
+        revealObserver.observe(el);
+      }
+    });
+
+    const focusElements = document.querySelectorAll('.focus-scale');
+    focusElements.forEach((el) => focusObserver.observe(el));
+
+    return () => {
+      revealObserver.disconnect();
+      focusObserver.disconnect();
+    };
+  }, [cinematic, projects, skills]);
+
+  return null;
+}
+
 export default function Home() {
   // Seed with the fallback data so every scene builds ONCE with stable content.
   // Starting empty made the Skills/Projects scenes rebuild their pinned
@@ -69,23 +127,37 @@ export default function Home() {
   const [formData, setFormData] = useState({ name: '', email: '', message: '' });
   const [formStatus, setFormStatus] = useState({ type: '', text: '' }); // 'success', 'error', 'loading'
 
-  // Fetch Projects and Skills from Flask API, with fallbacks
+  // Fetch Projects and Skills from Flask API in parallel, with fallbacks
   useEffect(() => {
-    fetch('/api/projects')
-      .then(res => {
-        if (!res.ok) throw new Error('API server returned error');
-        return res.json();
-      })
-      .then(data => setProjects(data.length > 0 ? data : fallbackProjects))
-      .catch(() => setProjects(fallbackProjects));
+    const controller = new AbortController();
 
-    fetch('/api/skills')
-      .then(res => {
-        if (!res.ok) throw new Error('API server returned error');
-        return res.json();
-      })
-      .then(data => setSkills(data.length > 0 ? data : fallbackSkills))
-      .catch(() => setSkills(fallbackSkills));
+    const load = async () => {
+      const [projectsRes, skillsRes] = await Promise.allSettled([
+        fetch('/api/projects', { signal: controller.signal }),
+        fetch('/api/skills', { signal: controller.signal }),
+      ]);
+
+      if (projectsRes.status === 'fulfilled' && projectsRes.value.ok) {
+        try {
+          const data = await projectsRes.value.json();
+          if (Array.isArray(data) && data.length > 0) setProjects(data);
+        } catch {
+          // Keep fallbackProjects
+        }
+      }
+
+      if (skillsRes.status === 'fulfilled' && skillsRes.value.ok) {
+        try {
+          const data = await skillsRes.value.json();
+          if (Array.isArray(data) && data.length > 0) setSkills(data);
+        } catch {
+          // Keep fallbackSkills
+        }
+      }
+    };
+
+    load();
+    return () => controller.abort();
   }, []);
 
   // If real API data changes scene heights, recompute every pinned range once
@@ -94,51 +166,6 @@ export default function Home() {
     const id = requestAnimationFrame(() => ScrollTrigger.refresh());
     return () => cancelAnimationFrame(id);
   }, [projects, skills]);
-
-  // Global scroll reveal and micro-focus scaling observers
-  useEffect(() => {
-    // 1. Reveal hidden elements (Fade + Slide)
-    const revealObserver = new IntersectionObserver(
-      (entries) => {
-        entries.forEach(entry => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('active');
-            revealObserver.unobserve(entry.target); // Reveal once
-          }
-        });
-      },
-      { threshold: 0.05 }
-    );
-
-    // 2. Micro-focus scaling observer (Magnification at center focal point)
-    const focusObserver = new IntersectionObserver(
-      (entries) => {
-        entries.forEach(entry => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('focused');
-          } else {
-            entry.target.classList.remove('focused');
-          }
-        });
-      },
-      {
-        rootMargin: "-20% 0px -20% 0px", // Triggers when element is in the middle 60% of viewport
-        threshold: 0.1
-      }
-    );
-
-    // Observe targets (runs after data updates have populated the DOM)
-    const revealElements = document.querySelectorAll('.reveal-hidden');
-    revealElements.forEach(el => revealObserver.observe(el));
-
-    const focusElements = document.querySelectorAll('.focus-scale');
-    focusElements.forEach(el => focusObserver.observe(el));
-
-    return () => {
-      revealObserver.disconnect();
-      focusObserver.disconnect();
-    };
-  }, [projects, skills]); // Re-bind observers when dynamic database content changes!
 
   const handleInputChange = (e) => {
     const { id, value } = e.target;
@@ -206,6 +233,7 @@ export default function Home() {
 
   return (
     <SceneDirector>
+      <FallbackRevealCoordinator projects={projects} skills={skills} />
       <AtmosphereLayer />
       <div className="film-reel">
         {/* Act I — Hero "Monolith": the gates part to reveal the developer. */}
@@ -214,22 +242,22 @@ export default function Home() {
       {/* Act II — About "The Approach": editorial pans in from the left. */}
       <AboutScene />
 
-      {/* Act III — Skills "The Network": a connected constellation assembles. */}
-      <SkillsScene
-        skillsByCategory={skillsByCategory}
-        onCardEnter={handleCardMouseEnter}
-        onCardLeave={handleCardMouseLeave}
-      />
+      {/* Act III — Experience "The Record": pinned blueprint timeline. */}
+      <ExperienceScene />
 
-      {/* Act IV — Projects "The Drift": vertical scroll becomes a horizontal gallery. */}
+      {/* Act IV — Projects "The Gallery": pinned cross-fade gallery. */}
       <ProjectsScene
         projects={projects}
         onCardEnter={handleCardMouseEnter}
         onCardLeave={handleCardMouseLeave}
       />
 
-      {/* Act V — Experience "The Record": pinned blueprint timeline. */}
-      <ExperienceScene />
+      {/* Act V — Skills "The Network": a connected constellation assembles. */}
+      <SkillsScene
+        skillsByCategory={skillsByCategory}
+        onCardEnter={handleCardMouseEnter}
+        onCardLeave={handleCardMouseLeave}
+      />
 
       {/* Act VI — Contact "Signal": emerges from darkness. */}
       <ContactScene
