@@ -65,19 +65,28 @@ export default function SceneDirector({ children }) {
     const untrack = trackPointer();
 
     // Fonts and async content change layout heights; refresh pinned trigger
-    // geometry once everything has settled and on every resize.
+    // geometry once everything has settled and on width/orientation changes.
+    // Ignore vertical-only mobile address-bar resizes mid-scroll so pinned
+    // scenes don't jump or vanish while swiping on phones.
     const refresh = () => ScrollTrigger.refresh();
+    let lastWidth = window.innerWidth;
+    const onResize = () => {
+      const nextWidth = window.innerWidth;
+      if (nextWidth === lastWidth) return;
+      lastWidth = nextWidth;
+      refresh();
+    };
     const t = setTimeout(refresh, 300);
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(refresh).catch(() => {});
     }
-    window.addEventListener('resize', refresh);
+    window.addEventListener('resize', onResize);
 
     return () => {
       document.documentElement.classList.remove('cinematic-active');
       untrack();
       clearTimeout(t);
-      window.removeEventListener('resize', refresh);
+      window.removeEventListener('resize', onResize);
     };
   }, [cinematic]);
 

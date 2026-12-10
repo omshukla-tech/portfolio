@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { shouldSkipIntro } from '../animation/introGate';
 
 /**
  * IntroVideo — a self-contained cinematic loading layer.
@@ -43,14 +44,7 @@ export default function IntroVideo({ onReveal, onComplete }) {
   onRevealRef.current = onReveal;
   onCompleteRef.current = onComplete;
 
-  // Intro video only plays on desktop fine-pointer devices without reduced motion.
-  const detectCinematic = () => {
-    if (typeof window === 'undefined') return false;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const coarse = window.matchMedia('(pointer: coarse)').matches;
-    const small = window.matchMedia('(max-width: 900px)').matches;
-    return !reduced && !coarse && !small;
-  };
+  const detectCinematic = () => !shouldSkipIntro();
 
   useEffect(() => {
     if (!detectCinematic()) {
@@ -131,13 +125,26 @@ export default function IntroVideo({ onReveal, onComplete }) {
           setIsMuted(true);
           const mutedPlay = videoEl.play();
           if (mutedPlay && typeof mutedPlay.catch === 'function') {
-            mutedPlay.catch(() => {});
+            mutedPlay.catch(() => handleVideoError());
           }
           gestureEvents.forEach((e) =>
             window.addEventListener(e, unmuteOnGesture, { passive: true })
           );
         });
       }
+
+      // If video fails to start advancing (Low Power Mode / Data Saver / strict WebView),
+      // release the lock instead of trapping the visitor on a black screen.
+      timeouts.push(
+        setTimeout(() => {
+          if (cancelled || state.finished) return;
+          if (videoEl.paused && videoEl.currentTime === 0) {
+            handleVideoError();
+          }
+        }, 1800)
+      );
+    } else {
+      state.videoEnded = true;
     }
 
     if (document.readyState === 'complete') {
@@ -147,7 +154,12 @@ export default function IntroVideo({ onReveal, onComplete }) {
     } else {
       window.addEventListener('load', handleSiteReady);
     }
-    timeouts.push(setTimeout(handleSiteReady, SITE_READY_FALLBACK_MS));
+    timeouts.push(
+      setTimeout(() => {
+        state.videoEnded = true;
+        handleSiteReady();
+      }, SITE_READY_FALLBACK_MS)
+    );
 
     // Clean up every listener and timer; disposal of the media element itself
     // happens when the parent unmounts this component.

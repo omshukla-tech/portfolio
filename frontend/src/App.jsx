@@ -6,21 +6,12 @@ import BackgroundGrid from './components/BackgroundGrid';
 import CustomCursor from './components/CustomCursor';
 import SmoothScrollProvider from './animation/SmoothScrollProvider';
 import IntroVideo from './components/IntroVideo';
+import { shouldSkipIntro } from './animation/introGate';
 import Home from './pages/Home';
 
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 
 function App() {
-  // Skip the blocking intro video on mobile/touch or reduced-motion so phone
-  // visitors land directly on the website.
-  const shouldSkipIntro = () => {
-    if (typeof window === 'undefined') return true;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const coarse = window.matchMedia('(pointer: coarse)').matches;
-    const small = window.matchMedia('(max-width: 900px)').matches;
-    return reduced || coarse || small;
-  };
-
   const isMobileOrSeen = () => {
     if (typeof window === 'undefined') return false;
     const seen = sessionStorage.getItem('introSeen') === 'true';
