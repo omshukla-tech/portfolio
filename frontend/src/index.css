@@ -2532,6 +2532,10 @@ html.cinematic-active body {
   opacity: 1;
   transform: scale(1) rotate(0deg);
 }
+.emblem-svg:not(.is-active),
+.emblem-svg:not(.is-active) * {
+  animation-play-state: paused !important;
+}
 .emblem-svg--tilt.is-active {
   transform: perspective(700px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) scale(1);
 }
@@ -3017,7 +3021,6 @@ html.cinematic-active body {
     padding: 11px 12px;
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
-    will-change: transform, opacity;
   }
   .skills-mobile-card--certification {
     grid-column: span 2;

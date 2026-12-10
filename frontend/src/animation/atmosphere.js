@@ -20,9 +20,15 @@ export const RESTING_ATMOSPHERE = {
   accent: [0.16, 0.59, 1.0], // cool apple-blue light
 };
 
+const cloneAtmosphere = (a) => ({
+  ...a,
+  bg: [...a.bg],
+  accent: [...a.accent],
+});
+
 const store = {
-  current: { ...RESTING_ATMOSPHERE },
-  target: { ...RESTING_ATMOSPHERE },
+  current: cloneAtmosphere(RESTING_ATMOSPHERE),
+  target: cloneAtmosphere(RESTING_ATMOSPHERE),
   pointer: { x: 0, y: 0 }, // normalized -1..1, eased
   pointerTarget: { x: 0, y: 0 },
   warp: 0, // scroll-velocity warp intensity 0..1.5

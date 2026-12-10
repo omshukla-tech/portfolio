@@ -127,6 +127,8 @@ export default function Home() {
   const [formData, setFormData] = useState({ name: '', email: '', message: '' });
   const [formStatus, setFormStatus] = useState({ type: '', text: '' }); // 'success', 'error', 'loading'
 
+  const hasApiUpdateRef = React.useRef(false);
+
   // Fetch Projects and Skills from Flask API in parallel, with fallbacks
   useEffect(() => {
     const controller = new AbortController();
@@ -140,7 +142,10 @@ export default function Home() {
       if (projectsRes.status === 'fulfilled' && projectsRes.value.ok) {
         try {
           const data = await projectsRes.value.json();
-          if (Array.isArray(data) && data.length > 0) setProjects(data);
+          if (Array.isArray(data) && data.length > 0) {
+            hasApiUpdateRef.current = true;
+            setProjects(data);
+          }
         } catch {
           // Keep fallbackProjects
         }
@@ -149,7 +154,10 @@ export default function Home() {
       if (skillsRes.status === 'fulfilled' && skillsRes.value.ok) {
         try {
           const data = await skillsRes.value.json();
-          if (Array.isArray(data) && data.length > 0) setSkills(data);
+          if (Array.isArray(data) && data.length > 0) {
+            hasApiUpdateRef.current = true;
+            setSkills(data);
+          }
         } catch {
           // Keep fallbackSkills
         }
@@ -160,9 +168,9 @@ export default function Home() {
     return () => controller.abort();
   }, []);
 
-  // If real API data changes scene heights, recompute every pinned range once
-  // the new layout has settled so pin-spacing stays correct (no overlap).
+  // Only refresh ScrollTrigger if live API data actually replaced the seeded fallbacks.
   useEffect(() => {
+    if (!hasApiUpdateRef.current) return undefined;
     const id = requestAnimationFrame(() => ScrollTrigger.refresh());
     return () => cancelAnimationFrame(id);
   }, [projects, skills]);

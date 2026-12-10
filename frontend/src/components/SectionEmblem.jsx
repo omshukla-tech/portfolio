@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
+import { shouldSkipIntro } from '../animation/introGate';
 
 const SECTION_IDS = ['home', 'about', 'journey', 'projects', 'skills', 'contact'];
 
@@ -13,12 +14,23 @@ const SECTION_IDS = ['home', 'about', 'journey', 'projects', 'skills', 'contact'
  *   skills   -> Clean simple luminous circle with cursor-reactive inner light
  *   contact  -> Interactive radar dish that aims toward the cursor + paper plane
  */
-export default function SectionEmblem() {
+function SectionEmblem() {
   const [scene, setScene] = useState('home');
   const rootRef = useRef(null);
+  const centerRef = useRef({ cx: 0, cy: 0 });
 
   useEffect(() => {
     let raf = 0;
+
+    const updateCenter = () => {
+      const el = rootRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      centerRef.current = {
+        cx: rect.left + rect.width * 0.5,
+        cy: rect.top + rect.height * 0.45,
+      };
+    };
 
     const measure = () => {
       raf = 0;
@@ -41,6 +53,7 @@ export default function SectionEmblem() {
       }
 
       setScene((prev) => (prev === current ? prev : current));
+      updateCenter();
     };
 
     const onScroll = () => {
@@ -58,8 +71,26 @@ export default function SectionEmblem() {
     };
   }, []);
 
-  // Smooth cursor tracking relative to the emblem's actual viewport position.
+  // Re-cache center coordinates after the CSS size/position transition settles.
   useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return undefined;
+    const sync = () => {
+      const rect = el.getBoundingClientRect();
+      centerRef.current = {
+        cx: rect.left + rect.width * 0.5,
+        cy: rect.top + rect.height * 0.45,
+      };
+    };
+    const t = setTimeout(sync, 760);
+    sync();
+    return () => clearTimeout(t);
+  }, [scene]);
+
+  // Smooth cursor tracking on desktop only, waking on demand and sleeping when settled.
+  useEffect(() => {
+    if (shouldSkipIntro()) return undefined;
+
     let raf = 0;
     let mx = window.innerWidth * 0.5;
     let my = window.innerHeight * 0.5;
@@ -70,48 +101,59 @@ export default function SectionEmblem() {
     let curTiltY = 0;
 
     const tick = () => {
+      raf = 0;
       const el = rootRef.current;
-      if (el) {
-        const rect = el.getBoundingClientRect();
-        const cx = rect.left + rect.width * 0.5;
-        const cy = rect.top + rect.height * 0.45;
-        const dx = mx - cx;
-        const dy = my - cy;
-        const dist = Math.hypot(dx, dy) || 1;
-        const normX = Math.max(-1, Math.min(1, dx / 360));
-        const normY = Math.max(-1, Math.min(1, dy / 360));
+      if (!el) return;
 
-        const targetPX = (dx / Math.max(dist, 90)) * 4.4;
-        const targetPY = (dy / Math.max(dist, 90)) * 3.4;
+      const { cx, cy } = centerRef.current;
+      const dx = mx - cx;
+      const dy = my - cy;
+      const dist = Math.hypot(dx, dy) || 1;
+      const normX = Math.max(-1, Math.min(1, dx / 360));
+      const normY = Math.max(-1, Math.min(1, dy / 360));
 
-        curPupilX += (targetPX - curPupilX) * 0.16;
-        curPupilY += (targetPY - curPupilY) * 0.16;
-        curTiltX += (-normY * 14 - curTiltX) * 0.1;
-        curTiltY += (normX * 14 - curTiltY) * 0.1;
+      const targetPX = (dx / Math.max(dist, 90)) * 4.4;
+      const targetPY = (dy / Math.max(dist, 90)) * 3.4;
+      const targetTX = -normY * 14;
+      const targetTY = normX * 14;
 
-        const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+      curPupilX += (targetPX - curPupilX) * 0.16;
+      curPupilY += (targetPY - curPupilY) * 0.16;
+      curTiltX += (targetTX - curTiltX) * 0.1;
+      curTiltY += (targetTY - curTiltY) * 0.1;
 
-        el.style.setProperty('--pupil-x', `${curPupilX.toFixed(2)}px`);
-        el.style.setProperty('--pupil-y', `${curPupilY.toFixed(2)}px`);
-        el.style.setProperty('--head-x', `${(curPupilX * 0.75).toFixed(2)}px`);
-        el.style.setProperty('--head-y', `${(curPupilY * 0.6).toFixed(2)}px`);
-        el.style.setProperty('--head-rot', `${(normX * 5).toFixed(2)}deg`);
-        el.style.setProperty('--tilt-x', `${curTiltX.toFixed(2)}deg`);
-        el.style.setProperty('--tilt-y', `${curTiltY.toFixed(2)}deg`);
-        el.style.setProperty('--aim-deg', `${angle.toFixed(1)}deg`);
+      const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+
+      el.style.setProperty('--pupil-x', `${curPupilX.toFixed(2)}px`);
+      el.style.setProperty('--pupil-y', `${curPupilY.toFixed(2)}px`);
+      el.style.setProperty('--head-x', `${(curPupilX * 0.75).toFixed(2)}px`);
+      el.style.setProperty('--head-y', `${(curPupilY * 0.6).toFixed(2)}px`);
+      el.style.setProperty('--head-rot', `${(normX * 5).toFixed(2)}deg`);
+      el.style.setProperty('--tilt-x', `${curTiltX.toFixed(2)}deg`);
+      el.style.setProperty('--tilt-y', `${curTiltY.toFixed(2)}deg`);
+      el.style.setProperty('--aim-deg', `${angle.toFixed(1)}deg`);
+
+      const stillMoving =
+        Math.abs(targetPX - curPupilX) > 0.02 ||
+        Math.abs(targetPY - curPupilY) > 0.02 ||
+        Math.abs(targetTX - curTiltX) > 0.04 ||
+        Math.abs(targetTY - curTiltY) > 0.04;
+
+      if (stillMoving) {
+        raf = requestAnimationFrame(tick);
       }
-      raf = requestAnimationFrame(tick);
     };
 
     const onMove = (e) => {
       mx = e.clientX;
       my = e.clientY;
+      if (!raf) raf = requestAnimationFrame(tick);
     };
 
     raf = requestAnimationFrame(tick);
     window.addEventListener('pointermove', onMove, { passive: true });
     return () => {
-      cancelAnimationFrame(raf);
+      if (raf) cancelAnimationFrame(raf);
       window.removeEventListener('pointermove', onMove);
     };
   }, []);
@@ -340,3 +382,5 @@ export default function SectionEmblem() {
     </div>
   );
 }
+
+export default memo(SectionEmblem);

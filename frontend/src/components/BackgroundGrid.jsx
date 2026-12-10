@@ -36,9 +36,9 @@ export default function BackgroundGrid() {
   const containerRef = useRef(null);
 
   useEffect(() => {
-    // 1. Mouse Move Listener (Instant Tracking)
+    // 1. Mouse Move Listener (Instant Tracking; skipped while hidden behind cinematic-active)
     const handleMouseMove = (e) => {
-      if (!containerRef.current) return;
+      if (!containerRef.current || document.documentElement.classList.contains('cinematic-active')) return;
       const rect = containerRef.current.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
@@ -51,7 +51,7 @@ export default function BackgroundGrid() {
     let ticking = false;
 
     const updateGlowColor = () => {
-      if (!containerRef.current) {
+      if (!containerRef.current || document.documentElement.classList.contains('cinematic-active')) {
         ticking = false;
         return;
       }
@@ -78,14 +78,15 @@ export default function BackgroundGrid() {
     };
 
     const handleScroll = () => {
+      if (document.documentElement.classList.contains('cinematic-active')) return;
       if (!ticking) {
         window.requestAnimationFrame(updateGlowColor);
         ticking = true;
       }
     };
 
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('scroll', handleScroll);
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
+    window.addEventListener('scroll', handleScroll, { passive: true });
 
     // Run initial calls to establish baseline
     if (containerRef.current) {

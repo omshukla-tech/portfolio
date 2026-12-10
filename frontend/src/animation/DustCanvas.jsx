@@ -2,6 +2,7 @@ import React, { useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getAtmosphereStore } from './atmosphere';
+import { shouldSkipIntro } from './introGate';
 
 /**
  * WebGL volumetric dust — the breathing, depth-rich particle field behind the
@@ -11,7 +12,8 @@ import { getAtmosphereStore } from './atmosphere';
  * pointer to give the void real depth.
  */
 
-const COUNT = 1500;
+const DESKTOP_COUNT = 1500;
+const MOBILE_COUNT = 480;
 
 const vertexShader = /* glsl */ `
   uniform float uTime;
@@ -46,20 +48,20 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-function Dust() {
+function Dust({ count }) {
   const matRef = useRef(null);
 
   const { positions, randoms } = useMemo(() => {
-    const pos = new Float32Array(COUNT * 3);
-    const rnd = new Float32Array(COUNT);
-    for (let i = 0; i < COUNT; i++) {
+    const pos = new Float32Array(count * 3);
+    const rnd = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
       pos[i * 3] = (Math.random() - 0.5) * 12;
       pos[i * 3 + 1] = (Math.random() - 0.5) * 10;
       pos[i * 3 + 2] = Math.random() * 8 - 6;
       rnd[i] = Math.random();
     }
     return { positions: pos, randoms: rnd };
-  }, []);
+  }, [count]);
 
   const uniforms = useMemo(
     () => ({
@@ -107,14 +109,15 @@ function Dust() {
 }
 
 export default function DustCanvas() {
+  const isCompact = useMemo(() => shouldSkipIntro(), []);
   return (
     <Canvas
-      gl={{ antialias: false, alpha: true, powerPreference: 'high-performance' }}
+      gl={{ antialias: false, alpha: true, powerPreference: isCompact ? 'default' : 'high-performance' }}
       camera={{ position: [0, 0, 6], fov: 60 }}
-      dpr={[1, 1.5]}
+      dpr={isCompact ? 1 : [1, 1.5]}
       style={{ position: 'absolute', inset: 0 }}
     >
-      <Dust />
+      <Dust count={isCompact ? MOBILE_COUNT : DESKTOP_COUNT} />
     </Canvas>
   );
 }

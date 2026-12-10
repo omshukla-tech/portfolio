@@ -181,7 +181,7 @@ export default function ProjectsScene({ projects, onCardEnter, onCardLeave }) {
             onMouseLeave={handleCardLeaveTilt}
           >
             <div className="pv-item__media">
-              <img src={project.img} alt={project.name} width="800" height="550" loading="lazy" decoding="async" />
+              <img src={project.img} alt={project.name} width="800" height="550" loading="eager" decoding="async" fetchPriority="low" />
             </div>
             <div className="pv-item__info">
               <span className="pv-item__index">{String(i + 1).padStart(2, '0')} / {String(projects.length).padStart(2, '0')}</span>

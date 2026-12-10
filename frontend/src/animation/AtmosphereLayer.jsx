@@ -41,40 +41,100 @@ export default function AtmosphereLayer() {
     const store = getAtmosphereStore();
     let lastScrollY = window.scrollY;
     let signedSkew = 0;
+    let prevChroma = '';
+    let prevSkew = '';
+    let prevAtmKey = '';
 
     const ease = () => {
       const { current, target, pointer, pointerTarget } = store;
       const k = 0.06;
-      current.bg = current.bg.map((v, i) => v + (target.bg[i] - v) * k);
-      current.accent = current.accent.map((v, i) => v + (target.accent[i] - v) * k);
-      current.fog += (target.fog - current.fog) * k;
+
+      let dirty = false;
+      for (let i = 0; i < 3; i += 1) {
+        const dbg = target.bg[i] - current.bg[i];
+        const dac = target.accent[i] - current.accent[i];
+        if (Math.abs(dbg) > 0.0005) {
+          current.bg[i] += dbg * k;
+          dirty = true;
+        } else if (dbg !== 0) {
+          current.bg[i] = target.bg[i];
+          dirty = true;
+        }
+        if (Math.abs(dac) > 0.0005) {
+          current.accent[i] += dac * k;
+          dirty = true;
+        } else if (dac !== 0) {
+          current.accent[i] = target.accent[i];
+          dirty = true;
+        }
+      }
+
+      const dfog = target.fog - current.fog;
+      if (Math.abs(dfog) > 0.0005) {
+        current.fog += dfog * k;
+        dirty = true;
+      } else {
+        current.fog = target.fog;
+      }
+
       current.dust += (target.dust - current.dust) * k;
       current.dustSpeed += (target.dustSpeed - current.dustSpeed) * k;
-      pointer.x += (pointerTarget.x - pointer.x) * 0.08;
-      pointer.y += (pointerTarget.y - pointer.y) * 0.08;
+
+      const dpx = pointerTarget.x - pointer.x;
+      const dpy = pointerTarget.y - pointer.y;
+      if (Math.abs(dpx) > 0.0008 || Math.abs(dpy) > 0.0008) {
+        pointer.x += dpx * 0.08;
+        pointer.y += dpy * 0.08;
+        dirty = true;
+      }
 
       const sy = window.scrollY;
       const delta = sy - lastScrollY;
       lastScrollY = sy;
       const vel = Math.min(Math.abs(delta) / 48, 1.5);
-      store.warp += (vel - store.warp) * 0.12;
+      const dwarp = vel - store.warp;
+      if (Math.abs(dwarp) > 0.001 || store.warp > 0.001) {
+        store.warp = Math.abs(store.warp + dwarp * 0.12) < 0.001 && vel === 0 ? 0 : store.warp + dwarp * 0.12;
+        dirty = true;
+      }
 
       const targetSkew = Math.max(-2.2, Math.min(2.2, delta * 0.045));
-      signedSkew += (targetSkew - signedSkew) * 0.14;
+      const dskew = targetSkew - signedSkew;
+      if (Math.abs(dskew) > 0.001 || Math.abs(signedSkew) > 0.001) {
+        signedSkew = Math.abs(signedSkew + dskew * 0.14) < 0.001 && targetSkew === 0 ? 0 : signedSkew + dskew * 0.14;
+        dirty = true;
+      }
+
+      if (!dirty && prevAtmKey !== '') return;
 
       const root = document.documentElement;
-      root.style.setProperty('--chroma', `${(store.warp * 4.5).toFixed(2)}px`);
-      root.style.setProperty('--scroll-skew', `${signedSkew.toFixed(3)}deg`);
+      const nextChroma = `${(store.warp * 4.5).toFixed(2)}px`;
+      if (nextChroma !== prevChroma) {
+        prevChroma = nextChroma;
+        root.style.setProperty('--chroma', nextChroma);
+      }
+      const nextSkew = `${signedSkew.toFixed(3)}deg`;
+      if (nextSkew !== prevSkew) {
+        prevSkew = nextSkew;
+        root.style.setProperty('--scroll-skew', nextSkew);
+      }
 
       const el = baseRef.current;
       if (el) {
-        const toRGB = (c) =>
-          `${Math.round(c[0] * 255)}, ${Math.round(c[1] * 255)}, ${Math.round(c[2] * 255)}`;
-        el.style.setProperty('--atm-bg', toRGB(current.bg));
-        el.style.setProperty('--atm-accent', toRGB(current.accent));
-        el.style.setProperty('--atm-fog', current.fog.toFixed(3));
-        el.style.setProperty('--atm-x', `${50 + pointer.x * 8}%`);
-        el.style.setProperty('--atm-y', `${42 + pointer.y * 8}%`);
+        const bgStr = `${Math.round(current.bg[0] * 255)}, ${Math.round(current.bg[1] * 255)}, ${Math.round(current.bg[2] * 255)}`;
+        const acStr = `${Math.round(current.accent[0] * 255)}, ${Math.round(current.accent[1] * 255)}, ${Math.round(current.accent[2] * 255)}`;
+        const fogStr = current.fog.toFixed(3);
+        const axStr = `${(50 + pointer.x * 8).toFixed(2)}%`;
+        const ayStr = `${(42 + pointer.y * 8).toFixed(2)}%`;
+        const key = `${bgStr}|${acStr}|${fogStr}|${axStr}|${ayStr}`;
+        if (key !== prevAtmKey) {
+          prevAtmKey = key;
+          el.style.setProperty('--atm-bg', bgStr);
+          el.style.setProperty('--atm-accent', acStr);
+          el.style.setProperty('--atm-fog', fogStr);
+          el.style.setProperty('--atm-x', axStr);
+          el.style.setProperty('--atm-y', ayStr);
+        }
       }
     };
 

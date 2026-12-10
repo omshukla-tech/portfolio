@@ -6,6 +6,7 @@ import { useSceneDirector } from '../animation/SceneDirector';
 import useScene from '../animation/useScene';
 import useMagnetic from '../animation/useMagnetic';
 import { getAtmosphereStore } from '../animation/atmosphere';
+import { shouldSkipIntro } from '../animation/introGate';
 
 const WORDMARK = 'OM SHUKLA';
 
@@ -102,11 +103,12 @@ export default function HeroMonolith() {
     [cinematic, distance]
   );
 
-  // Ambient life: idle float + pointer parallax on the monolith (cinematic only).
+  // Ambient life: idle float + pointer parallax on the monolith (paused offscreen and skipped on touch).
   useEffect(() => {
     if (!cinematic || reducedMotion) return undefined;
     const el = monolithRef.current;
-    if (!el) return undefined;
+    const scopeEl = scopeRef.current;
+    if (!el || !scopeEl) return undefined;
 
     const float = gsap.to(el, {
       y: '+=14',
@@ -116,18 +118,44 @@ export default function HeroMonolith() {
       repeat: -1,
     });
 
-    const xTo = gsap.quickTo(el, 'x', { duration: 0.8, ease: 'power3.out' });
-    const rTo = gsap.quickTo(el, 'rotationY', { duration: 0.9, ease: 'power3.out' });
+    const isTouch = shouldSkipIntro();
+    let xTo = null;
+    let rTo = null;
+    let inView = true;
+
     const parallax = () => {
+      if (!inView) return;
       const { pointer } = getAtmosphereStore();
       xTo(pointer.x * 26);
       rTo(pointer.x * 5);
     };
-    gsap.ticker.add(parallax);
+
+    if (!isTouch) {
+      xTo = gsap.quickTo(el, 'x', { duration: 0.8, ease: 'power3.out' });
+      rTo = gsap.quickTo(el, 'rotationY', { duration: 0.9, ease: 'power3.out' });
+      gsap.ticker.add(parallax);
+    }
+
+    let io;
+    if (typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver(
+        ([entry]) => {
+          inView = entry.isIntersecting;
+          if (inView) {
+            float.resume();
+          } else {
+            float.pause();
+          }
+        },
+        { rootMargin: '80px 0px' }
+      );
+      io.observe(scopeEl);
+    }
 
     return () => {
       float.kill();
-      gsap.ticker.remove(parallax);
+      if (!isTouch) gsap.ticker.remove(parallax);
+      io?.disconnect();
       gsap.killTweensOf(el);
     };
   }, [cinematic, reducedMotion]);

@@ -156,21 +156,45 @@ export default function SkillsScene({ skillsByCategory, onCardEnter, onCardLeave
     [cinematic, distance, nodes.length, isMobile]
   );
 
-  // Pointer-tilt: the whole constellation leans toward the cursor (desktop).
+  // Pointer-tilt: the whole constellation leans toward the cursor (desktop, active when visible).
   useEffect(() => {
     if (!cinematic || isMobile) return undefined;
     const el = stageRef.current;
-    if (!el) return undefined;
+    const scopeEl = scopeRef.current;
+    if (!el || !scopeEl) return undefined;
     const rotX = gsap.quickTo(el, 'rotationX', { duration: 1, ease: 'power3.out' });
     const rotY = gsap.quickTo(el, 'rotationY', { duration: 1, ease: 'power3.out' });
+    let inView = false;
+    let lastPx = 0;
+    let lastPy = 0;
+
     const tick = () => {
+      if (!inView) return;
       const { pointer } = getAtmosphereStore();
+      if (Math.abs(pointer.x - lastPx) < 0.0005 && Math.abs(pointer.y - lastPy) < 0.0005) return;
+      lastPx = pointer.x;
+      lastPy = pointer.y;
       rotY(pointer.x * 10);
       rotX(-pointer.y * 8);
     };
+
+    let io;
+    if (typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver(
+        ([entry]) => {
+          inView = entry.isIntersecting;
+        },
+        { rootMargin: '80px 0px' }
+      );
+      io.observe(scopeEl);
+    } else {
+      inView = true;
+    }
+
     gsap.ticker.add(tick);
     return () => {
       gsap.ticker.remove(tick);
+      io?.disconnect();
       gsap.killTweensOf(el);
     };
   }, [cinematic, isMobile]);
