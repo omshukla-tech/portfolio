@@ -35,10 +35,16 @@ def create_app(config_class=Config):
     
     db.init_app(app)
 
-    with app.app_context():
-        # Ensure security tables (app_settings, login_attempts) exist without touching existing rows.
+    tables_ready = False
+
+    @app.before_request
+    def ensure_tables():
+        nonlocal tables_ready
+        if tables_ready or not request.path.startswith('/api'):
+            return
         db.create_all()
-    
+        tables_ready = True
+
     app.register_blueprint(api, url_prefix='/api')
 
     @app.after_request

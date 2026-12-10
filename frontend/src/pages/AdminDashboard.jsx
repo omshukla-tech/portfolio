@@ -111,14 +111,25 @@ export default function AdminDashboard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password })
       });
-      const data = await response.json();
+      const rawText = await response.text();
+      let data = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
+      }
       if (response.ok && data.token) {
         sessionStorage.setItem(TOKEN_KEY, data.token);
         setToken(data.token);
         setIsLoggedIn(true);
         setLoginForm({ username: '', password: '' });
       } else {
-        setLoginError(data.message || 'Invalid admin credentials.');
+        setLoginError(
+          data.message ||
+            (response.status >= 500
+              ? `Auth server error (${response.status}). Please try again.`
+              : 'Invalid admin credentials.')
+        );
       }
     } catch {
       setLoginError('Unable to connect to auth server.');
