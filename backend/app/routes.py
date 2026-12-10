@@ -1,11 +1,87 @@
 import datetime
+import hashlib
+import hmac
+import re
+import secrets
 import jwt
 from functools import wraps
 from flask import Blueprint, request, jsonify, current_app
+from werkzeug.security import check_password_hash
 from backend.app.database import db
-from backend.app.models import AdminUser, Project, Skill, ContactMessage
+from backend.app.models import AdminUser, AppSetting, LoginAttempt, Project, Skill, ContactMessage
 
 api = Blueprint('api', __name__)
+
+_TOKEN_ISSUER = 'portfolio-admin'
+_MAX_LOGIN_FAILURES = 5
+_LOCKOUT_SECONDS = 15 * 60
+_DUMMY_HASH = 'scrypt:32768:8:1$dummySaltForTiming$0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+_EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+_SAFE_URL_RE = re.compile(r'^(https?://|/|#)', re.IGNORECASE)
+_CACHED_JWT_SECRET = None
+
+
+def _utc_now():
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def _as_utc(dt):
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=datetime.timezone.utc)
+    return dt.astimezone(datetime.timezone.utc)
+
+
+def _get_jwt_secret():
+    global _CACHED_JWT_SECRET
+    env_secret = current_app.config.get('JWT_SECRET_KEY') or ''
+    if _CACHED_JWT_SECRET:
+        return _CACHED_JWT_SECRET
+
+    setting = db.session.get(AppSetting, 'jwt_pepper')
+    if not setting:
+        setting = AppSetting(key='jwt_pepper', value=secrets.token_hex(32))
+        db.session.add(setting)
+        try:
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            setting = db.session.get(AppSetting, 'jwt_pepper')
+    pepper = setting.value if setting else current_app.config['SECRET_KEY']
+    _CACHED_JWT_SECRET = hashlib.sha256(f"{env_secret}:{pepper}".encode('utf-8')).hexdigest()
+    return _CACHED_JWT_SECRET
+
+
+def _password_version(password_hash, signing_secret):
+    return hmac.new(
+        signing_secret.encode('utf-8'),
+        password_hash.encode('utf-8'),
+        hashlib.sha256,
+    ).hexdigest()[:24]
+
+
+def _client_ip():
+    forwarded = request.headers.get('X-Forwarded-For', '')
+    if forwarded:
+        return forwarded.split(',')[0].strip()[:64]
+    return (request.remote_addr or 'unknown')[:64]
+
+
+def _is_safe_url(value, allow_empty=True):
+    if value is None or value == '':
+        return allow_empty
+    if not isinstance(value, str):
+        return False
+    return bool(_SAFE_URL_RE.match(value.strip()))
+
+
+def _safe_int(value, default=0):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
 
 def token_required(f):
     @wraps(f)
@@ -14,45 +90,99 @@ def token_required(f):
         if 'Authorization' in request.headers:
             auth_header = request.headers['Authorization']
             if auth_header.startswith('Bearer '):
-                token = auth_header.split(" ")[1]
-        
+                token = auth_header.split(" ", 1)[1].strip()
+
         if not token:
             return jsonify({'message': 'Token is missing!'}), 401
-        
+
         try:
-            data = jwt.decode(token, current_app.config['JWT_SECRET_KEY'], algorithms=["HS256"])
-            current_user = db.session.get(AdminUser, data['id'])
+            signing_secret = _get_jwt_secret()
+            data = jwt.decode(
+                token,
+                signing_secret,
+                algorithms=["HS256"],
+                issuer=_TOKEN_ISSUER,
+            )
+            user_id = data.get('id')
+            if not isinstance(user_id, int):
+                return jsonify({'message': 'Token is invalid!'}), 401
+            current_user = db.session.get(AdminUser, user_id)
             if not current_user:
                 return jsonify({'message': 'Invalid user token!'}), 401
+            expected_ver = _password_version(current_user.password_hash, signing_secret)
+            token_ver = data.get('ver') or ''
+            if not isinstance(token_ver, str) or not hmac.compare_digest(token_ver, expected_ver):
+                return jsonify({'message': 'Session invalidated!'}), 401
         except jwt.ExpiredSignatureError:
             return jsonify({'message': 'Token has expired!'}), 401
         except jwt.InvalidTokenError:
             return jsonify({'message': 'Token is invalid!'}), 401
-            
-        # Call the original function passing current_user as the first argument
+
         return f(current_user, *args, **kwargs)
-        
+
     return decorated
+
 
 # --- AUTH ROUTES ---
 
 @api.route('/auth/login', methods=['POST'])
 def login():
-    data = request.get_json()
-    if not data or not data.get('username') or not data.get('password'):
+    data = request.get_json(silent=True) or {}
+    username = (data.get('username') or '').strip().lower()
+    password = data.get('password') or ''
+    if not username or not isinstance(password, str) or not password:
         return jsonify({'message': 'Username and password are required!'}), 400
-        
-    user = AdminUser.query.filter_by(username=data.get('username')).first()
-    if not user or not user.check_password(data.get('password')):
+
+    now = _utc_now()
+    bucket = f"login:{_client_ip()}:{username}"[:200]
+    attempt = LoginAttempt.query.filter_by(bucket=bucket).first()
+
+    if attempt and attempt.locked_until and _as_utc(attempt.locked_until) > now:
+        remaining_mins = max(1, int((_as_utc(attempt.locked_until) - now).total_seconds() // 60) + 1)
+        return jsonify({'message': f'Too many failed login attempts. Try again in {remaining_mins} minute(s).'}), 429
+
+    user = AdminUser.query.filter_by(username=username).first()
+    if not user:
+        # Run dummy hash check so timing does not leak whether the username exists.
+        try:
+            check_password_hash(_DUMMY_HASH, password)
+        except Exception:
+            pass
+        valid = False
+    else:
+        valid = user.check_password(password)
+
+    if not valid:
+        if not attempt:
+            attempt = LoginAttempt(bucket=bucket, failures=1, window_start=now)
+            db.session.add(attempt)
+        else:
+            window_age = (now - _as_utc(attempt.window_start)).total_seconds()
+            if window_age > _LOCKOUT_SECONDS:
+                attempt.failures = 1
+                attempt.window_start = now
+                attempt.locked_until = None
+            else:
+                attempt.failures += 1
+            if attempt.failures >= _MAX_LOGIN_FAILURES:
+                attempt.locked_until = now + datetime.timedelta(seconds=_LOCKOUT_SECONDS)
+        db.session.commit()
         return jsonify({'message': 'Invalid credentials!'}), 401
-        
-    # Generate JWT Token (valid for 24 hours)
+
+    if attempt:
+        db.session.delete(attempt)
+        db.session.commit()
+
+    signing_secret = _get_jwt_secret()
     token = jwt.encode({
         'id': user.id,
         'username': user.username,
-        'exp': datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=24)
-    }, current_app.config['JWT_SECRET_KEY'], algorithm="HS256")
-    
+        'ver': _password_version(user.password_hash, signing_secret),
+        'iss': _TOKEN_ISSUER,
+        'jti': secrets.token_hex(12),
+        'exp': now + datetime.timedelta(hours=8),
+    }, signing_secret, algorithm="HS256")
+
     return jsonify({
         'token': token,
         'username': user.username
@@ -77,17 +207,25 @@ def get_projects():
 @api.route('/projects', methods=['POST'])
 @token_required
 def add_project(current_user):
-    data = request.get_json()
-    if not data or not data.get('name') or not data.get('bio') or not data.get('img'):
+    data = request.get_json(silent=True) or {}
+    name = (data.get('name') or '').strip()
+    bio = (data.get('bio') or '').strip()
+    img = (data.get('img') or '').strip()
+    preview_link = (data.get('previewLink') or '').strip() or None
+    code_link = (data.get('codeLink') or '').strip() or None
+
+    if not name or not bio or not img:
         return jsonify({'message': 'Name, bio, and img are required!'}), 400
-        
+    if not (_is_safe_url(img, False) and _is_safe_url(preview_link) and _is_safe_url(code_link)):
+        return jsonify({'message': 'Invalid URL protocol!'}), 400
+
     new_project = Project(
-        name=data.get('name'),
-        bio=data.get('bio'),
-        img=data.get('img'),
-        previewLink=data.get('previewLink'),
-        codeLink=data.get('codeLink'),
-        display_order=data.get('display_order', 0)
+        name=name[:150],
+        bio=bio[:4000],
+        img=img[:300],
+        previewLink=preview_link[:300] if preview_link else None,
+        codeLink=code_link[:300] if code_link else None,
+        display_order=_safe_int(data.get('display_order'), 0)
     )
     db.session.add(new_project)
     db.session.commit()
@@ -99,18 +237,24 @@ def update_project(current_user, project_id):
     project = db.session.get(Project, project_id)
     if not project:
         return jsonify({'message': 'Project not found!'}), 404
-        
-    data = request.get_json()
+
+    data = request.get_json(silent=True)
     if not data:
         return jsonify({'message': 'No input data provided!'}), 400
-        
-    project.name = data.get('name', project.name)
-    project.bio = data.get('bio', project.bio)
-    project.img = data.get('img', project.img)
-    project.previewLink = data.get('previewLink', project.previewLink)
-    project.codeLink = data.get('codeLink', project.codeLink)
-    project.display_order = data.get('display_order', project.display_order)
-    
+
+    img = data.get('img', project.img)
+    preview_link = data.get('previewLink', project.previewLink)
+    code_link = data.get('codeLink', project.codeLink)
+    if not (_is_safe_url(img, False) and _is_safe_url(preview_link) and _is_safe_url(code_link)):
+        return jsonify({'message': 'Invalid URL protocol!'}), 400
+
+    project.name = (data.get('name', project.name) or project.name).strip()[:150]
+    project.bio = (data.get('bio', project.bio) or project.bio).strip()[:4000]
+    project.img = img.strip()[:300]
+    project.previewLink = preview_link.strip()[:300] if isinstance(preview_link, str) and preview_link.strip() else None
+    project.codeLink = code_link.strip()[:300] if isinstance(code_link, str) and code_link.strip() else None
+    project.display_order = _safe_int(data.get('display_order'), project.display_order)
+
     db.session.commit()
     return jsonify(project.to_dict()), 200
 
@@ -185,14 +329,19 @@ def delete_skill(current_user, skill_id):
 
 @api.route('/contact', methods=['POST'])
 def create_message():
-    data = request.get_json()
-    if not data or not data.get('name') or not data.get('email') or not data.get('message'):
+    data = request.get_json(silent=True) or {}
+    name = (data.get('name') or '').strip()
+    email = (data.get('email') or '').strip()
+    message = (data.get('message') or '').strip()
+    if not name or not email or not message:
         return jsonify({'message': 'Name, email, and message are required!'}), 400
-        
+    if not _EMAIL_RE.match(email):
+        return jsonify({'message': 'Please enter a valid email address.'}), 400
+
     new_message = ContactMessage(
-        name=data.get('name'),
-        email=data.get('email'),
-        message=data.get('message')
+        name=name[:100],
+        email=email[:120],
+        message=message[:4000]
     )
     db.session.add(new_message)
     db.session.commit()

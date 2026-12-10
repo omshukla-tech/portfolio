@@ -17,10 +17,12 @@ def seed_database():
         db.drop_all()
         db.create_all()
 
-        # Create admin user from environment variables or local fallback
+        # Create admin user strictly from environment variables (never store plaintext defaults)
         print("Creating admin user...")
-        admin_username = os.environ.get('ADMIN_USERNAME', 'admin')
-        admin_password = os.environ.get('ADMIN_PASSWORD', 'admin123')
+        admin_username = os.environ.get('ADMIN_USERNAME', '').strip().lower()
+        admin_password = os.environ.get('ADMIN_PASSWORD', '')
+        if not admin_username or not admin_password:
+            raise RuntimeError("ADMIN_USERNAME and ADMIN_PASSWORD environment variables are required to seed.")
         
         admin = AdminUser(username=admin_username)
         admin.set_password(admin_password)

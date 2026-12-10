@@ -74,3 +74,20 @@ class ContactMessage(db.Model):
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'read': self.read
         }
+
+
+class AppSetting(db.Model):
+    __tablename__ = 'app_settings'
+
+    key = db.Column(db.String(64), primary_key=True)
+    value = db.Column(db.Text, nullable=False)
+
+
+class LoginAttempt(db.Model):
+    __tablename__ = 'login_attempts'
+
+    id = db.Column(db.Integer, primary_key=True)
+    bucket = db.Column(db.String(200), unique=True, nullable=False)
+    failures = db.Column(db.Integer, default=0, nullable=False)
+    window_start = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    locked_until = db.Column(db.DateTime, nullable=True)

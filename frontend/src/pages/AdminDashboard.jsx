@@ -1,7 +1,11 @@
 import React, { useState, useEffect } from 'react';
 
+const TOKEN_KEY = 'admin_session_token';
+
 export default function AdminDashboard() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(true);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [token, setToken] = useState('');
   const [loginForm, setLoginForm] = useState({ username: '', password: '' });
   const [loginError, setLoginError] = useState('');
@@ -17,11 +21,41 @@ export default function AdminDashboard() {
   const [skillModal, setSkillModal] = useState({ open: false, isEdit: false, data: { id: null, name: '', category: 'primary', icon_class: '', display_order: 0 } });
   
   useEffect(() => {
-    const savedToken = localStorage.getItem('admin_token');
-    if (savedToken) {
-      setToken(savedToken);
-      setIsLoggedIn(true);
+    // Clear any legacy persistent localStorage token and verify session token with backend.
+    localStorage.removeItem('admin_token');
+    const savedToken = sessionStorage.getItem(TOKEN_KEY);
+    if (!savedToken) {
+      setIsVerifying(false);
+      return;
     }
+
+    let cancelled = false;
+    fetch('/api/auth/verify', {
+      headers: { 'Authorization': `Bearer ${savedToken}` },
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error('Invalid session');
+        return res.json();
+      })
+      .then(() => {
+        if (cancelled) return;
+        setToken(savedToken);
+        setIsLoggedIn(true);
+      })
+      .catch(() => {
+        sessionStorage.removeItem(TOKEN_KEY);
+        if (!cancelled) {
+          setToken('');
+          setIsLoggedIn(false);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsVerifying(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Fetch admin-protected content when logged in
@@ -61,36 +95,52 @@ export default function AdminDashboard() {
 
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
+    if (isLoggingIn) return;
     setLoginError('');
-    if (!loginForm.username || !loginForm.password) {
+    const username = loginForm.username.trim().toLowerCase();
+    const password = loginForm.password;
+    if (!username || !password) {
       setLoginError('Please enter username and password.');
       return;
     }
 
+    setIsLoggingIn(true);
     try {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(loginForm)
+        body: JSON.stringify({ username, password })
       });
       const data = await response.json();
-      if (response.ok) {
-        localStorage.setItem('admin_token', data.token);
+      if (response.ok && data.token) {
+        sessionStorage.setItem(TOKEN_KEY, data.token);
         setToken(data.token);
         setIsLoggedIn(true);
         setLoginForm({ username: '', password: '' });
       } else {
         setLoginError(data.message || 'Invalid admin credentials.');
       }
-    } catch (err) {
+    } catch {
       setLoginError('Unable to connect to auth server.');
+    } finally {
+      setIsLoggingIn(false);
     }
   };
 
   const handleLogout = () => {
     localStorage.removeItem('admin_token');
+    sessionStorage.removeItem(TOKEN_KEY);
     setToken('');
     setIsLoggedIn(false);
+    setMessages([]);
+  };
+
+  const guardUnauthorized = (res) => {
+    if (res.status === 401) {
+      handleLogout();
+      return true;
+    }
+    return false;
   };
 
   // --- PROJECT ACTIONS ---
@@ -108,6 +158,7 @@ export default function AdminDashboard() {
         },
         body: JSON.stringify(projectModal.data)
       });
+      if (guardUnauthorized(res)) return;
       if (res.ok) {
         setProjectModal({ open: false, isEdit: false, data: { id: null, name: '', bio: '', img: '', previewLink: '', codeLink: '', display_order: 0 } });
         fetchData();
@@ -126,6 +177,7 @@ export default function AdminDashboard() {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
+      if (guardUnauthorized(res)) return;
       if (res.ok) fetchData();
     } catch (err) {
       console.error(err);
@@ -147,6 +199,7 @@ export default function AdminDashboard() {
         },
         body: JSON.stringify(skillModal.data)
       });
+      if (guardUnauthorized(res)) return;
       if (res.ok) {
         setSkillModal({ open: false, isEdit: false, data: { id: null, name: '', category: 'primary', icon_class: '', display_order: 0 } });
         fetchData();
@@ -165,6 +218,7 @@ export default function AdminDashboard() {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
+      if (guardUnauthorized(res)) return;
       if (res.ok) fetchData();
     } catch (err) {
       console.error(err);
@@ -182,6 +236,7 @@ export default function AdminDashboard() {
         },
         body: JSON.stringify({ read: !currentRead })
       });
+      if (guardUnauthorized(res)) return;
       if (res.ok) fetchData();
     } catch (err) {
       console.error(err);
@@ -195,11 +250,22 @@ export default function AdminDashboard() {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
+      if (guardUnauthorized(res)) return;
       if (res.ok) fetchData();
     } catch (err) {
       console.error(err);
     }
   };
+
+  if (isVerifying) {
+    return (
+      <div className="admin-login-container">
+        <div className="glass-panel admin-login-card">
+          <p style={{ textAlign: 'center', color: 'var(--text-secondary)' }}>Verifying admin session...</p>
+        </div>
+      </div>
+    );
+  }
 
   // LOGIN SCREEN
   if (!isLoggedIn) {
@@ -211,8 +277,9 @@ export default function AdminDashboard() {
             <div className="form-group">
               <label htmlFor="username">Username</label>
               <input
-                type="text"
+                type="email"
                 id="username"
+                autoComplete="username"
                 className="form-control"
                 placeholder="Username"
                 value={loginForm.username}
@@ -224,14 +291,15 @@ export default function AdminDashboard() {
               <input
                 type="password"
                 id="password"
+                autoComplete="current-password"
                 className="form-control"
                 placeholder="Password"
                 value={loginForm.password}
                 onChange={(e) => setLoginForm(prev => ({ ...prev, password: e.target.value }))}
               />
             </div>
-            <button type="submit" className="btn-primary" style={{ width: '100%', marginTop: '12px', justifyContent: 'center' }}>
-              Log In
+            <button type="submit" disabled={isLoggingIn} className="btn-primary" style={{ width: '100%', marginTop: '12px', justifyContent: 'center' }}>
+              {isLoggingIn ? 'Signing In...' : 'Log In'}
             </button>
             {loginError && <div className="form-status error" style={{ marginTop: '12px' }}>{loginError}</div>}
           </form>

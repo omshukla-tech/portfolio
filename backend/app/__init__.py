@@ -1,5 +1,6 @@
 import os
-from flask import Flask, send_from_directory
+import re
+from flask import Flask, send_from_directory, request
 from flask_cors import CORS
 from backend.app.database import db
 from backend.app.routes import api
@@ -14,13 +15,42 @@ def create_app(config_class=Config):
                 template_folder=frontend_dist)
                 
     app.config.from_object(config_class)
-    
-    # Configure CORS to allow access from the frontend (Vite React app in dev mode)
-    CORS(app, resources={r"/api/*": {"origins": "*"}})
+
+    allowed_origins = [
+        re.compile(r"^https://om-shukla[\w-]*\.vercel\.app$"),
+        re.compile(r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"),
+    ]
+    extra_origins = os.environ.get('CORS_ORIGINS', '')
+    for origin in extra_origins.split(','):
+        origin = origin.strip()
+        if origin:
+            allowed_origins.append(origin)
+
+    CORS(
+        app,
+        resources={r"/api/*": {"origins": allowed_origins}},
+        allow_headers=["Content-Type", "Authorization"],
+        methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    )
     
     db.init_app(app)
+
+    with app.app_context():
+        # Ensure security tables (app_settings, login_attempts) exist without touching existing rows.
+        db.create_all()
     
     app.register_blueprint(api, url_prefix='/api')
+
+    @app.after_request
+    def apply_security_headers(response):
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        response.headers['X-Frame-Options'] = 'DENY'
+        response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+        if request.path.startswith('/api/auth') or (
+            request.path.startswith('/api/contact') and request.method == 'GET'
+        ):
+            response.headers['Cache-Control'] = 'no-store'
+        return response
     
     # Catch-all route to serve the React application for any frontend route
     @app.route('/', defaults={'path': ''})
