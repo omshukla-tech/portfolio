@@ -6,6 +6,7 @@ import BackgroundGrid from './components/BackgroundGrid';
 import CustomCursor from './components/CustomCursor';
 import SmoothScrollProvider from './animation/SmoothScrollProvider';
 import IntroVideo from './components/IntroVideo';
+import SiteUpdateOverlay from './components/SiteUpdateOverlay';
 import { shouldSkipIntro } from './animation/introGate';
 import Home from './pages/Home';
 
@@ -24,6 +25,7 @@ function App() {
   // reveal is seamless.
   const [introComplete, setIntroComplete] = useState(isMobileOrSeen);
   const [introDismissed, setIntroDismissed] = useState(isMobileOrSeen);
+  const [siteBlocked, setSiteBlocked] = useState(false);
 
   useEffect(() => {
     const seen = sessionStorage.getItem('introSeen') === 'true';
@@ -50,10 +52,11 @@ function App() {
 
   return (
     <Router>
-      <SmoothScrollProvider paused={!introComplete}>
+      <SmoothScrollProvider paused={!introComplete || siteBlocked}>
         <CustomCursor />
+        <SiteUpdateOverlay onBlockingChange={setSiteBlocked} />
 
-        {!introDismissed && (
+        {!introDismissed && !siteBlocked && (
           <IntroVideo
             onReveal={() => setIntroComplete(true)}
             onComplete={() => {

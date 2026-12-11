@@ -15,6 +15,10 @@ export default function AdminDashboard() {
   const [projects, setProjects] = useState([]);
   const [skills, setSkills] = useState([]);
   const [messages, setMessages] = useState([]);
+  const [activeUpdate, setActiveUpdate] = useState(null);
+  const [updateResponses, setUpdateResponses] = useState([]);
+  const [updateForm, setUpdateForm] = useState({ message: '', update_type: 'blocking' });
+  const [updateFeedback, setUpdateFeedback] = useState({ type: '', text: '' });
 
   // Modals / Form States
   const [projectModal, setProjectModal] = useState({ open: false, isEdit: false, data: { id: null, name: '', bio: '', img: '', previewLink: '', codeLink: '', display_order: 0 } });
@@ -91,6 +95,22 @@ export default function AdminDashboard() {
       })
       .then(data => setMessages(data))
       .catch(err => console.error("Error loading contact messages:", err));
+
+    // Load active site update and visitor answers
+    fetch('/api/admin/site-update', { headers })
+      .then(res => {
+        if (res.status === 401) {
+          handleLogout();
+          return null;
+        }
+        return res.json();
+      })
+      .then(data => {
+        if (!data) return;
+        setActiveUpdate(data.active_update || null);
+        setUpdateResponses(Array.isArray(data.responses) ? data.responses : []);
+      })
+      .catch(err => console.error("Error loading site update:", err));
   };
 
   const handleLoginSubmit = async (e) => {
@@ -144,6 +164,74 @@ export default function AdminDashboard() {
     setToken('');
     setIsLoggedIn(false);
     setMessages([]);
+    setActiveUpdate(null);
+    setUpdateResponses([]);
+  };
+
+  const handlePublishUpdate = async (e) => {
+    e.preventDefault();
+    const message = updateForm.message.trim();
+    if (!message) {
+      setUpdateFeedback({ type: 'error', text: 'Please enter an update message or question.' });
+      return;
+    }
+    setUpdateFeedback({ type: '', text: '' });
+    try {
+      const res = await fetch('/api/admin/site-update', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          message,
+          update_type: updateForm.update_type,
+        }),
+      });
+      if (guardUnauthorized(res)) return;
+      const data = await res.json();
+      if (res.ok) {
+        setActiveUpdate(data.active_update || null);
+        setUpdateForm({ message: '', update_type: updateForm.update_type });
+        setUpdateFeedback({ type: 'success', text: 'Site update published! Visitors will see it now.' });
+      } else {
+        setUpdateFeedback({ type: 'error', text: data.message || 'Failed to publish update.' });
+      }
+    } catch {
+      setUpdateFeedback({ type: 'error', text: 'Unable to reach server.' });
+    }
+  };
+
+  const handleClearUpdate = async () => {
+    setUpdateFeedback({ type: '', text: '' });
+    try {
+      const res = await fetch('/api/admin/site-update', {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      if (guardUnauthorized(res)) return;
+      if (res.ok) {
+        setActiveUpdate(null);
+        setUpdateFeedback({ type: 'success', text: 'Update removed! Your website is back to normal.' });
+      }
+    } catch {
+      setUpdateFeedback({ type: 'error', text: 'Failed to remove update.' });
+    }
+  };
+
+  const handleDeleteUpdateResponse = async (respId) => {
+    try {
+      const res = await fetch(`/api/admin/site-update/responses/${respId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      if (guardUnauthorized(res)) return;
+      if (res.ok) {
+        setUpdateResponses(prev => prev.filter(r => r.id !== respId));
+      }
+    } catch {
+      console.error('Error deleting response');
+    }
   };
 
   const guardUnauthorized = (res) => {
@@ -348,6 +436,12 @@ export default function AdminDashboard() {
         >
           Messages ({messages.length})
         </button>
+        <button 
+          className={`admin-nav-tab ${activeTab === 'updates' ? 'active' : ''}`}
+          onClick={() => setActiveTab('updates')}
+        >
+          Add a Update {activeUpdate ? '● Live' : ''} ({updateResponses.length})
+        </button>
       </div>
 
       {/* PROJECTS MANAGEMENT */}
@@ -539,6 +633,161 @@ export default function AdminDashboard() {
                 {messages.length === 0 && (
                   <tr>
                     <td colSpan="5" style={{ textAlign: 'center', padding: '24px', color: 'var(--text-secondary)' }}>No queries received yet.</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* SITE UPDATE & VISITOR ANSWERS MANAGEMENT */}
+      {activeTab === 'updates' && (
+        <div className="admin-updates-tab">
+          <div className="admin-header-row">
+            <h3>Site Update / Notice / Question</h3>
+            {activeUpdate && (
+              <button
+                type="button"
+                className="admin-remove-update-btn"
+                onClick={handleClearUpdate}
+              >
+                <i className="fas fa-times-circle" /> Remove Update (Restore Site)
+              </button>
+            )}
+          </div>
+
+          {activeUpdate ? (
+            <div className="glass-panel admin-active-update-card">
+              <div className="admin-active-update-card__meta">
+                <span className="admin-update-live-pill">LIVE ON SITE</span>
+                <span className="admin-update-type-pill">
+                  {activeUpdate.update_type === 'blocking'
+                    ? '1. Blocking Screen (Wait Only)'
+                    : activeUpdate.update_type === 'dismissible'
+                    ? '2. Closable Notice Popup'
+                    : '3. Question + Answer Input'}
+                </span>
+              </div>
+              <p className="admin-active-update-card__msg">{activeUpdate.message}</p>
+            </div>
+          ) : (
+            <div className="glass-panel admin-active-update-card admin-active-update-card--idle">
+              <span>No active update right now. Your website is displaying normally.</span>
+            </div>
+          )}
+
+          <form className="glass-panel admin-update-form" onSubmit={handlePublishUpdate}>
+            <div className="form-group">
+              <label>Update Message / Question</label>
+              <textarea
+                className="form-control"
+                rows={3}
+                required
+                placeholder="e.g. Updating website please wait"
+                value={updateForm.message}
+                onChange={(e) => setUpdateForm((prev) => ({ ...prev, message: e.target.value }))}
+              />
+            </div>
+
+            <div className="form-group">
+              <label>Message Type</label>
+              <div className="admin-update-types">
+                {[
+                  {
+                    value: 'blocking',
+                    icon: 'fa-lock',
+                    title: '1. Wait-Only Blocking Screen',
+                    desc: 'Shows only this message in full screen. Visitors cannot close it and can only wait.',
+                  },
+                  {
+                    value: 'dismissible',
+                    icon: 'fa-window-close',
+                    title: '2. Closable Notice Popup',
+                    desc: 'Opens a clean notice popup that visitors can close to continue browsing.',
+                  },
+                  {
+                    value: 'question',
+                    icon: 'fa-comment-dots',
+                    title: '3. Question + Answer Box',
+                    desc: 'Shows a mandatory question with an input field; visitor answers appear right below.',
+                  },
+                ].map((opt) => (
+                  <label
+                    key={opt.value}
+                    className={`admin-update-type-card${updateForm.update_type === opt.value ? ' is-selected' : ''}`}
+                  >
+                    <input
+                      type="radio"
+                      name="update_type"
+                      value={opt.value}
+                      checked={updateForm.update_type === opt.value}
+                      onChange={(e) => setUpdateForm((prev) => ({ ...prev, update_type: e.target.value }))}
+                    />
+                    <div className="admin-update-type-card__title">
+                      <i className={`fas ${opt.icon}`} aria-hidden="true" />
+                      <span>{opt.title}</span>
+                    </div>
+                    <p className="admin-update-type-card__desc">{opt.desc}</p>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {updateFeedback.text && (
+              <div className={`admin-update-feedback ${updateFeedback.type === 'error' ? 'is-error' : 'is-success'}`}>
+                {updateFeedback.text}
+              </div>
+            )}
+
+            <button type="submit" className="btn-primary">
+              <i className="fas fa-paper-plane" /> Publish Update
+            </button>
+          </form>
+
+          <div className="admin-header-row" style={{ marginTop: '36px' }}>
+            <h3>Visitor Answers ({updateResponses.length})</h3>
+            <button type="button" className="btn-secondary" style={{ padding: '8px 14px' }} onClick={fetchData}>
+              <i className="fas fa-sync-alt" /> Refresh
+            </button>
+          </div>
+
+          <div className="admin-table-container">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Visitor</th>
+                  <th>Question</th>
+                  <th>Answer</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {updateResponses.map((r) => (
+                  <tr key={r.id}>
+                    <td style={{ whiteSpace: 'nowrap', color: 'var(--text-secondary)', fontSize: '12px' }}>
+                      {r.created_at ? new Date(r.created_at).toLocaleString() : '—'}
+                    </td>
+                    <td style={{ fontWeight: 500 }}>{r.responder_name || 'Anonymous'}</td>
+                    <td style={{ color: 'var(--text-secondary)', maxWidth: '240px' }}>{r.question_text || '—'}</td>
+                    <td style={{ maxWidth: '380px', whiteSpace: 'normal', wordBreak: 'break-word' }}>{r.answer}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn-action delete"
+                        onClick={() => handleDeleteUpdateResponse(r.id)}
+                      >
+                        <i className="fas fa-trash" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {updateResponses.length === 0 && (
+                  <tr>
+                    <td colSpan="5" style={{ textAlign: 'center', padding: '24px', color: 'var(--text-secondary)' }}>
+                      No answers submitted yet.
+                    </td>
                   </tr>
                 )}
               </tbody>

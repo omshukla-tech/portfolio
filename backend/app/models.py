@@ -91,3 +91,43 @@ class LoginAttempt(db.Model):
     failures = db.Column(db.Integer, default=0, nullable=False)
     window_start = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
     locked_until = db.Column(db.DateTime, nullable=True)
+
+
+class SiteUpdate(db.Model):
+    __tablename__ = 'site_updates'
+
+    id = db.Column(db.Integer, primary_key=True)
+    message = db.Column(db.Text, nullable=False)
+    update_type = db.Column(db.String(32), nullable=False, default='blocking')  # 'blocking', 'dismissible', 'question'
+    is_active = db.Column(db.Boolean, default=True, nullable=False)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'message': self.message,
+            'update_type': self.update_type,
+            'is_active': self.is_active,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class SiteUpdateResponse(db.Model):
+    __tablename__ = 'site_update_responses'
+
+    id = db.Column(db.Integer, primary_key=True)
+    update_id = db.Column(db.Integer, nullable=True)
+    question_text = db.Column(db.Text, nullable=True)
+    responder_name = db.Column(db.String(100), nullable=True)
+    answer = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'update_id': self.update_id,
+            'question_text': self.question_text,
+            'responder_name': self.responder_name,
+            'answer': self.answer,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+        }

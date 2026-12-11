@@ -8,7 +8,16 @@ from functools import wraps
 from flask import Blueprint, request, jsonify, current_app
 from werkzeug.security import check_password_hash
 from backend.app.database import db
-from backend.app.models import AdminUser, AppSetting, LoginAttempt, Project, Skill, ContactMessage
+from backend.app.models import (
+    AdminUser,
+    AppSetting,
+    LoginAttempt,
+    Project,
+    Skill,
+    ContactMessage,
+    SiteUpdate,
+    SiteUpdateResponse,
+)
 
 api = Blueprint('api', __name__)
 
@@ -375,3 +384,102 @@ def mark_message_read(current_user, msg_id):
     msg.read = data.get('read', True)
     db.session.commit()
     return jsonify(msg.to_dict()), 200
+
+
+# --- SITE UPDATE & VISITOR ANSWER ROUTES ---
+
+_ALLOWED_UPDATE_TYPES = {'blocking', 'dismissible', 'question'}
+
+
+@api.route('/site-update', methods=['GET'])
+def get_active_site_update():
+    active = SiteUpdate.query.filter_by(is_active=True).order_by(SiteUpdate.id.desc()).first()
+    if not active:
+        return jsonify({'active': False, 'update': None}), 200
+    return jsonify({'active': True, 'update': active.to_dict()}), 200
+
+
+@api.route('/site-update/answer', methods=['POST'])
+def submit_site_update_answer():
+    data = request.get_json(silent=True) or {}
+    answer = (data.get('answer') or '').strip()
+    responder_name = (data.get('responder_name') or '').strip()[:100] or None
+    update_id = _safe_int(data.get('update_id'), 0) or None
+
+    if not answer:
+        return jsonify({'message': 'Please enter an answer before submitting.'}), 400
+
+    question_text = None
+    if update_id:
+        upd = db.session.get(SiteUpdate, update_id)
+        if upd:
+            question_text = upd.message
+
+    if not question_text:
+        active = SiteUpdate.query.filter_by(is_active=True).order_by(SiteUpdate.id.desc()).first()
+        if active:
+            update_id = active.id
+            question_text = active.message
+
+    resp = SiteUpdateResponse(
+        update_id=update_id,
+        question_text=question_text,
+        responder_name=responder_name,
+        answer=answer[:2000],
+    )
+    db.session.add(resp)
+    db.session.commit()
+    return jsonify({'message': 'Answer submitted successfully!', 'response': resp.to_dict()}), 201
+
+
+@api.route('/admin/site-update', methods=['GET'])
+@token_required
+def admin_get_site_update(current_user):
+    active = SiteUpdate.query.filter_by(is_active=True).order_by(SiteUpdate.id.desc()).first()
+    responses = SiteUpdateResponse.query.order_by(SiteUpdateResponse.created_at.desc(), SiteUpdateResponse.id.desc()).all()
+    return jsonify({
+        'active_update': active.to_dict() if active else None,
+        'responses': [r.to_dict() for r in responses],
+    }), 200
+
+
+@api.route('/admin/site-update', methods=['POST'])
+@token_required
+def admin_set_site_update(current_user):
+    data = request.get_json(silent=True) or {}
+    message = (data.get('message') or '').strip()
+    update_type = (data.get('update_type') or 'blocking').strip().lower()
+
+    if not message:
+        return jsonify({'message': 'Update message is required!'}), 400
+    if update_type not in _ALLOWED_UPDATE_TYPES:
+        return jsonify({'message': 'Invalid update type!'}), 400
+
+    SiteUpdate.query.filter_by(is_active=True).update({'is_active': False})
+    new_update = SiteUpdate(
+        message=message[:2000],
+        update_type=update_type,
+        is_active=True,
+    )
+    db.session.add(new_update)
+    db.session.commit()
+    return jsonify({'active_update': new_update.to_dict()}), 201
+
+
+@api.route('/admin/site-update', methods=['DELETE'])
+@token_required
+def admin_clear_site_update(current_user):
+    SiteUpdate.query.filter_by(is_active=True).update({'is_active': False})
+    db.session.commit()
+    return jsonify({'message': 'Site update cleared! Website is back to normal.'}), 200
+
+
+@api.route('/admin/site-update/responses/<int:resp_id>', methods=['DELETE'])
+@token_required
+def admin_delete_site_update_response(current_user, resp_id):
+    resp = db.session.get(SiteUpdateResponse, resp_id)
+    if not resp:
+        return jsonify({'message': 'Answer not found!'}), 404
+    db.session.delete(resp)
+    db.session.commit()
+    return jsonify({'message': 'Answer deleted!'}), 200
