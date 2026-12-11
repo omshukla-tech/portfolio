@@ -2057,34 +2057,41 @@ html.cinematic-active body {
 .constellation__stage {
   position: absolute;
   inset: 0;
-  transform-style: preserve-3d;
   will-change: transform;
 }
-.constellation__links {
+.constellation__canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  overflow: visible;
-}
-.constellation__link {
-  stroke: rgba(160, 130, 255, 0.28);
-  stroke-width: 0.18;
-  fill: none;
-  stroke-dasharray: 100;
-}
-.constellation__link.is-core {
-  stroke: rgba(160, 130, 255, 0.45);
-  stroke-width: 0.26;
+  pointer-events: none;
+  z-index: 1;
 }
 .constellation__core {
   position: absolute;
-  width: 16px;
-  height: 16px;
-  margin: -8px 0 0 -8px;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  background: radial-gradient(circle, #c9b6ff, rgba(160, 130, 255, 0.2));
-  box-shadow: 0 0 26px rgba(160, 130, 255, 0.7);
+  pointer-events: none;
+  background: radial-gradient(circle, #ffffff 10%, #00f5ff 45%, rgba(123, 97, 255, 0.25) 75%, transparent 100%);
+  box-shadow:
+    0 0 24px rgba(0, 245, 255, 0.75),
+    0 0 46px rgba(168, 85, 247, 0.55);
+}
+.constellation__core::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 1px dashed rgba(255, 255, 255, 0.45);
+  animation: emblemSpin 9s linear infinite;
+}
+@keyframes rgbHueCycle {
+  from { filter: hue-rotate(0deg); }
+  to { filter: hue-rotate(360deg); }
 }
 .constellation__pulse {
   position: absolute;
@@ -2103,7 +2110,9 @@ html.cinematic-active body {
 .constellation__hub,
 .constellation__node {
   position: absolute;
-  transform: translate(-50%, -50%);
+  top: 0;
+  left: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2112,7 +2121,7 @@ html.cinematic-active body {
 .constellation__hub {
   padding: 6px 14px;
   border-radius: var(--radius-full);
-  background: rgba(160, 130, 255, 0.12);
+  background: rgba(16, 14, 30, 0.84);
   border: 1px solid rgba(160, 130, 255, 0.35);
   font-size: 11px;
   font-weight: 600;
@@ -2120,31 +2129,87 @@ html.cinematic-active body {
   text-transform: uppercase;
   color: #e7deff;
   white-space: nowrap;
-  backdrop-filter: blur(6px);
+  pointer-events: none;
 }
 .constellation__node {
   flex-direction: column;
-  gap: 6px;
-  width: 78px;
+  gap: 7px;
+  width: 106px;
+  padding: 8px 10px;
+  border-radius: 14px;
   text-align: center;
-  transition: transform 0.3s ease;
+  transform-origin: center center;
+  cursor: pointer;
+  pointer-events: auto;
 }
 .constellation__node i {
-  font-size: 22px;
+  font-size: 24px;
   color: #fff;
   filter: drop-shadow(0 0 10px rgba(160, 130, 255, 0.6));
+  transition: filter 0.25s ease;
 }
 .constellation__node-label {
-  font-size: 10.5px;
-  line-height: 1.2;
-  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.24;
+  color: rgba(235, 232, 248, 0.86);
+  transition: color 0.22s ease, text-shadow 0.22s ease;
 }
-.constellation__node:hover {
-  transform: translate(-50%, -50%) scale(1.18);
-  z-index: 5;
+.constellation__node:hover i {
+  filter: drop-shadow(0 0 18px rgba(0, 245, 255, 0.95));
 }
 .constellation__node:hover .constellation__node-label {
   color: #fff;
+  text-shadow: 0 0 12px rgba(255, 255, 255, 0.55);
+}
+.constellation__stop-btn {
+  position: absolute;
+  top: 170px;
+  right: 28px;
+  min-width: 100px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: var(--radius-full);
+  background: rgba(16, 16, 28, 0.78);
+  border: 1px solid rgba(160, 130, 255, 0.35);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(235, 232, 248, 0.9);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 0.2s ease, border-color 0.25s ease, box-shadow 0.25s ease, color 0.25s ease, background 0.25s ease;
+}
+.constellation__stop-btn i {
+  font-size: 10px;
+  color: #00f5ff;
+}
+.constellation__stop-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(0, 245, 255, 0.65);
+  box-shadow: 0 0 18px rgba(0, 245, 255, 0.22);
+  color: #ffffff;
+}
+.constellation__stop-btn--active {
+  background: rgba(244, 114, 182, 0.14);
+  border-color: rgba(244, 114, 182, 0.65);
+  box-shadow: 0 0 22px rgba(244, 114, 182, 0.25);
+  color: #ffffff;
+}
+.constellation__stop-btn--active i {
+  color: #f472b6;
+}
+@media (max-width: 900px) {
+  .constellation__stop-btn {
+    display: none;
+  }
 }
 
 /* ======================================================================
@@ -2925,7 +2990,7 @@ html.cinematic-active body {
     margin-bottom: 10px;
   }
   .about-ghost {
-    font-size: clamp(86px, 26vw, 180px);
+    display: none;
   }
 
   .scene-record {
@@ -2960,8 +3025,7 @@ html.cinematic-active body {
     line-height: 1.45;
   }
   .record__year {
-    font-size: clamp(52px, 16vw, 96px);
-    top: -6px;
+    display: none;
   }
 
   .pv-head {
@@ -3015,15 +3079,33 @@ html.cinematic-active body {
     align-content: center;
   }
   .skills-mobile-card {
-    background: rgba(160, 130, 255, 0.06);
-    border: 1px solid rgba(160, 130, 255, 0.22);
+    background: rgba(12, 12, 22, 0.78);
+    border: 1px solid rgba(160, 130, 255, 0.38);
     border-radius: 14px;
     padding: 11px 12px;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 0 18px rgba(123, 97, 255, 0.14);
+    animation: mobileCardRgbGlow 7s linear infinite;
   }
+  .skills-mobile-card--secondary { animation-delay: -1.4s; }
+  .skills-mobile-card--backend { animation-delay: -2.8s; }
+  .skills-mobile-card--strength { animation-delay: -4.2s; }
   .skills-mobile-card--certification {
     grid-column: span 2;
+    animation-delay: -5.6s;
+  }
+  @keyframes mobileCardRgbGlow {
+    0%, 100% {
+      border-color: rgba(0, 245, 255, 0.45);
+      box-shadow: 0 0 18px rgba(0, 245, 255, 0.14);
+    }
+    33% {
+      border-color: rgba(168, 85, 247, 0.5);
+      box-shadow: 0 0 20px rgba(168, 85, 247, 0.18);
+    }
+    66% {
+      border-color: rgba(244, 114, 182, 0.45);
+      box-shadow: 0 0 18px rgba(244, 114, 182, 0.14);
+    }
   }
   .skills-mobile-card__head {
     font-size: 10px;
@@ -3041,14 +3123,28 @@ html.cinematic-active body {
   .skills-mobile-chip {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 4px 8px;
+    gap: 6px;
+    padding: 5px 10px;
     border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    font-size: 10.5px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    font-size: 12px;
+    font-weight: 500;
     line-height: 1.25;
     color: var(--text-primary);
+    transform-origin: center center;
+    cursor: pointer;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, box-shadow 0.24s ease, background 0.24s ease;
+  }
+  .skills-mobile-chip:hover,
+  .skills-mobile-chip:active,
+  .skills-mobile-chip--zoom {
+    transform: scale(1.22);
+    background: rgba(0, 245, 255, 0.14);
+    border-color: rgba(0, 245, 255, 0.85);
+    box-shadow: 0 0 22px rgba(0, 245, 255, 0.45);
+    color: #ffffff;
+    z-index: 6;
   }
   .skills-mobile-chip i {
     font-size: 10px;

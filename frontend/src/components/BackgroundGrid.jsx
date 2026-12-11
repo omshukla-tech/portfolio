@@ -36,15 +36,24 @@ export default function BackgroundGrid() {
   const containerRef = useRef(null);
 
   useEffect(() => {
-    // 1. Mouse Move Listener (Instant Tracking; skipped while hidden behind cinematic-active)
+    // 1. Mouse Move Listener (rAF-coalesced, zero forced layout read)
+    let moveRaf = 0;
+    let mx = 0;
+    let my = 0;
+    const flushMouse = () => {
+      moveRaf = 0;
+      if (!containerRef.current || document.documentElement.classList.contains('cinematic-active')) return;
+      containerRef.current.style.setProperty('--mouse-x', `${mx}px`);
+      containerRef.current.style.setProperty('--mouse-y', `${my}px`);
+    };
+
     const handleMouseMove = (e) => {
       if (!containerRef.current || document.documentElement.classList.contains('cinematic-active')) return;
-      const rect = containerRef.current.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      
-      containerRef.current.style.setProperty('--mouse-x', `${x}px`);
-      containerRef.current.style.setProperty('--mouse-y', `${y}px`);
+      mx = e.clientX;
+      my = e.clientY;
+      if (!moveRaf) {
+        moveRaf = window.requestAnimationFrame(flushMouse);
+      }
     };
 
     // 2. Scroll Listener (Throttled via requestAnimationFrame)
@@ -97,6 +106,7 @@ export default function BackgroundGrid() {
     updateGlowColor();
 
     return () => {
+      if (moveRaf) window.cancelAnimationFrame(moveRaf);
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('scroll', handleScroll);
     };

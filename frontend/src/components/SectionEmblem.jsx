@@ -53,21 +53,26 @@ function SectionEmblem() {
       }
 
       setScene((prev) => (prev === current ? prev : current));
-      updateCenter();
     };
 
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(measure);
     };
 
+    const onResize = () => {
+      updateCenter();
+      if (!raf) raf = requestAnimationFrame(measure);
+    };
+
     measure();
+    updateCenter();
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
 
     return () => {
       if (raf) cancelAnimationFrame(raf);
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
+      window.removeEventListener('resize', onResize);
     };
   }, []);
 
@@ -87,9 +92,38 @@ function SectionEmblem() {
     return () => clearTimeout(t);
   }, [scene]);
 
-  // Smooth cursor tracking on desktop only, waking on demand and sleeping when settled.
+  // Smooth cursor tracking on desktop; lightweight ambient organic motion on mobile/touch.
   useEffect(() => {
-    if (shouldSkipIntro()) return undefined;
+    if (shouldSkipIntro()) {
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) return undefined;
+
+      let phase = 0;
+      const tickAmbient = () => {
+        if (document.hidden) return;
+        const el = rootRef.current;
+        if (!el) return;
+        phase += 0.14;
+        const px = Math.sin(phase * 0.9) * 3.2;
+        const py = Math.cos(phase * 1.3) * 2.2;
+        const tx = Math.cos(phase * 0.7) * 9;
+        const ty = Math.sin(phase * 0.85) * 11;
+        const aim = Math.sin(phase * 0.55) * 28 - 22;
+
+        el.style.setProperty('--pupil-x', `${px.toFixed(2)}px`);
+        el.style.setProperty('--pupil-y', `${py.toFixed(2)}px`);
+        el.style.setProperty('--head-x', `${(px * 0.7).toFixed(2)}px`);
+        el.style.setProperty('--head-y', `${(py * 0.55).toFixed(2)}px`);
+        el.style.setProperty('--head-rot', `${(Math.sin(phase * 0.7) * 4).toFixed(2)}deg`);
+        el.style.setProperty('--tilt-x', `${tx.toFixed(2)}deg`);
+        el.style.setProperty('--tilt-y', `${ty.toFixed(2)}deg`);
+        el.style.setProperty('--aim-deg', `${aim.toFixed(1)}deg`);
+      };
+
+      const id = window.setInterval(tickAmbient, 75);
+      tickAmbient();
+      return () => window.clearInterval(id);
+    }
 
     let raf = 0;
     let mx = window.innerWidth * 0.5;

@@ -56,7 +56,7 @@ export default function useScene(
             typeof distance === 'function'
               ? () => `+=${distance()}`
               : `+=${distance}`,
-          scrub: 0.15,
+          scrub: 0.25,
           pin: true,
           pinSpacing: true, // each scene owns a unique, sequential scroll range
           anticipatePin: 1, // lock pin cleanly without jumping on first scroll

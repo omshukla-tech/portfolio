@@ -90,12 +90,12 @@ export default function CustomCursor() {
     const onDown = () => ring.classList.add('is-down');
     const onUp = () => ring.classList.remove('is-down');
 
-    window.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseout', onLeaveWindow);
-    document.addEventListener('mouseover', onOver);
-    document.addEventListener('mouseout', onOut);
-    window.addEventListener('mousedown', onDown);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener('mousemove', onMove, { passive: true });
+    document.addEventListener('mouseout', onLeaveWindow, { passive: true });
+    document.addEventListener('mouseover', onOver, { passive: true });
+    document.addEventListener('mouseout', onOut, { passive: true });
+    window.addEventListener('mousedown', onDown, { passive: true });
+    window.addEventListener('mouseup', onUp, { passive: true });
 
     return () => {
       window.removeEventListener('mousemove', onMove);

@@ -35,17 +35,17 @@ export default function ContactScene({ formData, formStatus, onInputChange, onSu
       tl.to('.contact-void', { autoAlpha: 0, duration: 0.85 }, 0)
         .from(
           '.contact-emerge--head',
-          { autoAlpha: 0, y: -90, rotationX: 65, scale: 0.85, filter: 'blur(12px)', duration: 0.85 },
+          { autoAlpha: 0, y: -90, rotationX: 65, scale: 0.85, duration: 0.85 },
           0.06
         )
         .from(
           '.contact-emerge--left',
-          { autoAlpha: 0, x: -140, y: 50, skewX: 10, rotationY: 28, filter: 'blur(12px)', duration: 0.95 },
+          { autoAlpha: 0, x: -140, y: 50, skewX: 10, rotationY: 28, duration: 0.95 },
           0.14
         )
         .from(
           '.contact-emerge--right',
-          { autoAlpha: 0, x: 140, y: 50, z: -220, rotationY: -45, rotationZ: 3, ease: 'elastic.out(1, 0.75)', filter: 'blur(14px)', duration: 1.15 },
+          { autoAlpha: 0, x: 140, y: 50, z: -220, rotationY: -45, rotationZ: 3, ease: 'elastic.out(1, 0.75)', duration: 1.15 },
           0.18
         );
 

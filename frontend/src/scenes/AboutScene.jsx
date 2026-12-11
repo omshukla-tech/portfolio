@@ -66,8 +66,8 @@ export default function AboutScene() {
           )
           .fromTo(
             '.scene-about__head',
-            { clipPath: 'inset(0 100% 0 0)', xPercent: -60, y: -35, rotationY: 22, skewX: -8, autoAlpha: 0, filter: 'blur(10px)' },
-            { clipPath: 'inset(0 0% 0 0)', xPercent: 0, y: 0, rotationY: 0, skewX: 0, autoAlpha: 1, filter: 'blur(0px)', ease: 'power3.out', duration: 0.65 },
+            { clipPath: 'inset(0 100% 0 0)', xPercent: -60, y: -35, rotationY: 22, skewX: -8, autoAlpha: 0 },
+            { clipPath: 'inset(0 0% 0 0)', xPercent: 0, y: 0, rotationY: 0, skewX: 0, autoAlpha: 1, ease: 'power3.out', duration: 0.65 },
             0
           )
           .fromTo(
@@ -78,8 +78,8 @@ export default function AboutScene() {
           )
           .fromTo(
             '.about-text',
-            { xPercent: 75, y: -40, rotationY: -65, transformOrigin: 'right center', autoAlpha: 0, filter: 'blur(10px)' },
-            { xPercent: 0, y: 0, rotationY: 0, autoAlpha: 1, filter: 'blur(0px)', ease: 'power3.out', duration: 0.75 },
+            { xPercent: 75, y: -40, rotationY: -65, transformOrigin: 'right center', autoAlpha: 0 },
+            { xPercent: 0, y: 0, rotationY: 0, autoAlpha: 1, ease: 'power3.out', duration: 0.75 },
             0.14
           )
           .fromTo(

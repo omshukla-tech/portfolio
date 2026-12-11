@@ -70,8 +70,8 @@ export default function ExperienceScene() {
           enterTl
             .fromTo(
               '.record__entry[data-i="0"]',
-              { autoAlpha: 0, x: 160, z: -180, rotationY: -75, rotationZ: 3, scale: 0.85, filter: 'blur(12px)' },
-              { autoAlpha: 1, x: 0, z: 0, rotationY: 0, rotationZ: 0, scale: 1, filter: 'blur(0px)', ease: 'power3.out', duration: 0.72 },
+              { autoAlpha: 0, x: 160, z: -180, rotationY: -75, rotationZ: 3, scale: 0.85 },
+              { autoAlpha: 1, x: 0, z: 0, rotationY: 0, rotationZ: 0, scale: 1, ease: 'power3.out', duration: 0.72 },
               0.18
             )
             .fromTo(
@@ -96,8 +96,8 @@ export default function ExperienceScene() {
           const at = (idx / Math.max(remaining.length, 1)) * 0.52;
           tl.fromTo(
             `.record__entry[data-i="${i}"]`,
-            { autoAlpha: 0, x: dir * 160, z: -180, rotationY: -dir * 75, rotationZ: dir * 3, scale: 0.85, filter: 'blur(12px)' },
-            { autoAlpha: 1, x: 0, z: 0, rotationY: 0, rotationZ: 0, scale: 1, filter: 'blur(0px)', ease: 'power3.out', duration: 0.65 },
+            { autoAlpha: 0, x: dir * 160, z: -180, rotationY: -dir * 75, rotationZ: dir * 3, scale: 0.85 },
+            { autoAlpha: 1, x: 0, z: 0, rotationY: 0, rotationZ: 0, scale: 1, ease: 'power3.out', duration: 0.65 },
             at
           ).fromTo(
             `.record__year[data-i="${i}"]`,

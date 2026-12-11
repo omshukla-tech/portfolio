@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getAtmosphereStore } from './atmosphere';
@@ -12,8 +12,9 @@ import { shouldSkipIntro } from './introGate';
  * pointer to give the void real depth.
  */
 
-const DESKTOP_COUNT = 1500;
-const MOBILE_COUNT = 480;
+const DESKTOP_COUNT = 1050;
+const LOW_POWER_COUNT = 650;
+const MOBILE_COUNT = 320;
 
 const vertexShader = /* glsl */ `
   uniform float uTime;
@@ -110,14 +111,38 @@ function Dust({ count }) {
 
 export default function DustCanvas() {
   const isCompact = useMemo(() => shouldSkipIntro(), []);
+  const isLowPower = useMemo(
+    () => typeof navigator !== 'undefined' && (navigator.hardwareConcurrency || 8) <= 4,
+    []
+  );
+  const [tabHidden, setTabHidden] = useState(
+    () => typeof document !== 'undefined' && document.hidden
+  );
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const onVis = () => setTabHidden(document.hidden);
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
+  const count = isCompact ? MOBILE_COUNT : isLowPower ? LOW_POWER_COUNT : DESKTOP_COUNT;
+
   return (
     <Canvas
-      gl={{ antialias: false, alpha: true, powerPreference: isCompact ? 'default' : 'high-performance' }}
+      frameloop={tabHidden ? 'never' : 'always'}
+      gl={{
+        antialias: false,
+        alpha: true,
+        stencil: false,
+        depth: false,
+        powerPreference: isCompact ? 'default' : 'high-performance',
+      }}
       camera={{ position: [0, 0, 6], fov: 60 }}
-      dpr={isCompact ? 1 : [1, 1.5]}
+      dpr={isCompact ? 1 : [1, 1.25]}
       style={{ position: 'absolute', inset: 0 }}
     >
-      <Dust count={isCompact ? MOBILE_COUNT : DESKTOP_COUNT} />
+      <Dust count={count} />
     </Canvas>
   );
 }

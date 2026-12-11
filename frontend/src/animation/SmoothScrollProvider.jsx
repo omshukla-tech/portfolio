@@ -53,7 +53,7 @@ export default function SmoothScrollProvider({ children, paused = false }) {
     }
 
     const instance = new Lenis({
-      duration: 0.65,
+      duration: 0.85,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // expo-out
       smoothWheel: true,
       syncTouch: false, // keep native momentum on touch devices

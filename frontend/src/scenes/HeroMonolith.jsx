@@ -92,8 +92,8 @@ export default function HeroMonolith() {
           // The real intro rockets out of deep 3D space right from the start of scroll.
           .fromTo(
             '.scene-hero__reveal',
-            { autoAlpha: 0, z: -240, rotationX: 18, scale: 0.78, filter: 'blur(18px)' },
-            { autoAlpha: 1, z: 0, rotationX: 0, scale: 1, filter: 'blur(0px)', ease: 'power3.out', duration: 0.56 },
+            { autoAlpha: 0, z: -240, rotationX: 18, scale: 0.78 },
+            { autoAlpha: 1, z: 0, rotationX: 0, scale: 1, ease: 'power3.out', duration: 0.56 },
             0.03
           )
           // Subtle atmospheric edge vignette at the handoff without blacking out content.
