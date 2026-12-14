@@ -108,12 +108,12 @@ export default function AtmosphereLayer() {
       if (!dirty && prevAtmKey !== '') return;
 
       const root = document.documentElement;
-      const nextChroma = `${(store.warp * 4.5).toFixed(2)}px`;
+      const nextChroma = `${(Math.round(store.warp * 45) / 10).toFixed(1)}px`;
       if (nextChroma !== prevChroma) {
         prevChroma = nextChroma;
         root.style.setProperty('--chroma', nextChroma);
       }
-      const nextSkew = `${signedSkew.toFixed(3)}deg`;
+      const nextSkew = `${(Math.round(signedSkew * 20) / 20).toFixed(2)}deg`;
       if (nextSkew !== prevSkew) {
         prevSkew = nextSkew;
         root.style.setProperty('--scroll-skew', nextSkew);

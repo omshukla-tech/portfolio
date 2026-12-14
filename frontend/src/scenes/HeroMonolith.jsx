@@ -23,9 +23,10 @@ const HERO_ATMOSPHERE = {
  * markup. Shared by both the cinematic and the fallback layouts so the content
  * exists exactly once in meaning.
  */
-function HeroContent({ scrollTo, hero }) {
+function HeroContent({ scrollTo, hero, resumeUrl }) {
   const viewProjectsRef = useMagnetic({ strength: 0.4 });
   const getInTouchRef = useMagnetic({ strength: 0.4 });
+  const resumeBtnRef = useMagnetic({ strength: 0.4 });
 
   const go = (e, id) => {
     e.preventDefault();
@@ -44,12 +45,22 @@ function HeroContent({ scrollTo, hero }) {
         <a ref={getInTouchRef} href="#contact" onClick={(e) => go(e, 'contact')} className="btn-secondary" data-cursor-grow>
           Get in Touch
         </a>
+        <a
+          ref={resumeBtnRef}
+          href={resumeUrl || '/api/resume/file'}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-secondary hero-resume-btn"
+          data-cursor-grow
+        >
+          <i className="fas fa-file-alt" aria-hidden="true" /> Resume
+        </a>
       </div>
     </>
   );
 }
 
-export default function HeroMonolith({ content }) {
+export default function HeroMonolith({ content, resumeUrl }) {
   const hero = content || DEFAULT_HERO;
   const wordmark = (hero.wordmark || DEFAULT_HERO.wordmark).toUpperCase();
   const { cinematic, reducedMotion } = useSceneDirector();
@@ -333,7 +344,7 @@ export default function HeroMonolith({ content }) {
       <section id="home" className="hero">
         <ScrollReveal>
           <div className="reveal-hidden">
-            <HeroContent scrollTo={scrollTo} hero={hero} />
+            <HeroContent scrollTo={scrollTo} hero={hero} resumeUrl={resumeUrl} />
           </div>
         </ScrollReveal>
         <div className="scroll-indicator">

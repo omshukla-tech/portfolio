@@ -32,7 +32,7 @@
   
   --glass-bg: rgba(255, 255, 255, 0.72);
   --glass-border: rgba(0, 0, 0, 0.06);
-  --blur-amount: 20px;
+  --blur-amount: 12px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -446,8 +446,8 @@ h1, h2, h3, h4, h5, h6 {
   width: 100%;
   z-index: 99;
   background: rgba(16, 17, 23, 0.8);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--glass-border);
   overflow: hidden;
   pointer-events: none;
@@ -4027,5 +4027,187 @@ html.cinematic-active body {
   .about-mode-btn {
     padding: 5px 11px;
     font-size: 11px;
+  }
+}
+
+/* ======================================================================
+   Footer Easter Egg & Anti-Gravity 2D Physics Playground
+   ====================================================================== */
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.gravity-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(103, 232, 249, 0.25);
+  background: rgba(34, 211, 238, 0.08);
+  color: #67e8f9;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.22s ease, background 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+.gravity-trigger-btn:hover {
+  transform: translateY(-2px);
+  background: rgba(34, 211, 238, 0.18);
+  border-color: rgba(103, 232, 249, 0.55);
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.28);
+}
+
+.antigravity-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  background: radial-gradient(circle at 50% 35%, rgba(12, 18, 34, 0.72), rgba(4, 6, 12, 0.88));
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+}
+.antigravity-hud {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: var(--radius-full);
+  background: rgba(8, 12, 22, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  max-width: calc(100vw - 24px);
+}
+.antigravity-hud__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #67e8f9;
+  white-space: nowrap;
+}
+.antigravity-hud__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.antigravity-btn {
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+.antigravity-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  transform: translateY(-1px);
+}
+.antigravity-btn.is-active {
+  background: rgba(167, 139, 250, 0.24);
+  border-color: rgba(167, 139, 250, 0.6);
+  color: #ddd6fe;
+}
+.antigravity-btn.is-exit {
+  background: rgba(244, 63, 94, 0.16);
+  border-color: rgba(244, 63, 94, 0.45);
+  color: #fda4af;
+}
+.antigravity-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-radius: var(--radius-full);
+  background: rgba(10, 14, 26, 0.9);
+  border: 1px solid color-mix(in srgb, var(--pill-accent, #67e8f9) 55%, transparent);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), 0 0 16px color-mix(in srgb, var(--pill-accent, #67e8f9) 22%, transparent);
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: grab;
+  will-change: transform;
+}
+.antigravity-pill:active {
+  cursor: grabbing;
+}
+.antigravity-pill__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pill-accent, #67e8f9);
+  box-shadow: 0 0 8px var(--pill-accent, #67e8f9);
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .antigravity-hud {
+    border-radius: 16px;
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .antigravity-pill {
+    font-size: 11.5px;
+    padding: 0 11px;
+  }
+}
+
+/* ======================================================================
+   Resume Button & Modal (PDF Preview / Live ATS Sheet)
+   ====================================================================== */
+.nav-resume-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(103, 232, 249, 0.35);
+  background: rgba(34, 211, 238, 0.12);
+  color: #a5f3fc;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+.nav-resume-btn:hover {
+  transform: translateY(-1px);
+  background: rgba(34, 211, 238, 0.22);
+  border-color: rgba(103, 232, 249, 0.65);
+  color: #ffffff;
+}
+.hero-resume-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .nav-resume-btn span {
+    display: none;
   }
 }

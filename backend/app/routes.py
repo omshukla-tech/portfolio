@@ -3,11 +3,12 @@ import datetime
 import hashlib
 import hmac
 import json
+import os
 import re
 import secrets
 import jwt
 from functools import wraps
-from flask import Blueprint, request, jsonify, current_app
+from flask import Blueprint, request, jsonify, current_app, send_file
 from werkzeug.security import check_password_hash
 from backend.app.database import db
 from backend.app.models import (
@@ -599,3 +600,129 @@ def admin_reset_site_content(current_user):
         db.session.delete(row)
         db.session.commit()
     return jsonify({'message': 'Site content reset to defaults!', 'content': copy.deepcopy(_DEFAULT_SITE_CONTENT)}), 200
+
+
+# --- RESUME (PDF UPLOAD OR EXTERNAL URL) ---
+
+_MAX_RESUME_BYTES = 8 * 1024 * 1024
+
+
+def _resume_file_path():
+    uploads_dir = os.path.join(current_app.instance_path, 'uploads')
+    os.makedirs(uploads_dir, exist_ok=True)
+    return os.path.join(uploads_dir, 'resume.pdf')
+
+
+def _load_resume_config():
+    row = db.session.get(AppSetting, 'resume_config')
+    cfg = {'has_pdf': False, 'url': '', 'filename': 'Om_Shukla_Resume.pdf', 'is_uploaded': False, 'updated_at': None}
+    if row and row.value:
+        try:
+            parsed = json.loads(row.value)
+            if isinstance(parsed, dict):
+                cfg.update(parsed)
+        except Exception:
+            pass
+    if cfg.get('is_uploaded') and not os.path.exists(_resume_file_path()):
+        cfg['has_pdf'] = False
+        cfg['url'] = ''
+        cfg['is_uploaded'] = False
+    return cfg
+
+
+def _save_resume_config(cfg):
+    serialized = json.dumps(cfg)
+    row = db.session.get(AppSetting, 'resume_config')
+    if row:
+        row.value = serialized
+    else:
+        row = AppSetting(key='resume_config', value=serialized)
+        db.session.add(row)
+    db.session.commit()
+
+
+@api.route('/resume', methods=['GET'])
+def get_resume_info():
+    return jsonify(_load_resume_config()), 200
+
+
+@api.route('/resume/file', methods=['GET'])
+def serve_resume_file():
+    path = _resume_file_path()
+    if not os.path.exists(path):
+        return jsonify({'message': 'No uploaded resume found.'}), 404
+    cfg = _load_resume_config()
+    as_download = request.args.get('download') == '1'
+    return send_file(
+        path,
+        mimetype='application/pdf',
+        as_attachment=as_download,
+        download_name=cfg.get('filename') or 'Om_Shukla_Resume.pdf',
+    )
+
+
+@api.route('/admin/resume/upload', methods=['POST'])
+@token_required
+def admin_upload_resume(current_user):
+    file = request.files.get('file')
+    if not file or not file.filename:
+        return jsonify({'message': 'Please select a PDF file.'}), 400
+    data = file.read(_MAX_RESUME_BYTES + 1)
+    if len(data) > _MAX_RESUME_BYTES:
+        return jsonify({'message': 'PDF file must be 8 MB or smaller.'}), 400
+    if not data.startswith(b'%PDF-'):
+        return jsonify({'message': 'Invalid file format. Please upload a valid PDF.'}), 400
+
+    path = _resume_file_path()
+    with open(path, 'wb') as f:
+        f.write(data)
+
+    safe_name = os.path.basename(file.filename).strip() or 'Om_Shukla_Resume.pdf'
+    if not safe_name.lower().endswith('.pdf'):
+        safe_name = f'{safe_name}.pdf'
+
+    cfg = {
+        'has_pdf': True,
+        'url': '/api/resume/file',
+        'filename': safe_name,
+        'is_uploaded': True,
+        'updated_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    }
+    _save_resume_config(cfg)
+    return jsonify({'message': 'Resume PDF uploaded!', 'resume': cfg}), 201
+
+
+@api.route('/admin/resume', methods=['PUT'])
+@token_required
+def admin_set_resume_url(current_user):
+    data = request.get_json(silent=True) or {}
+    url = (data.get('url') or '').strip()
+    filename = (data.get('filename') or 'Om_Shukla_Resume.pdf').strip() or 'Om_Shukla_Resume.pdf'
+    if not url or not (url.startswith('https://') or url.startswith('http://') or url.startswith('/')):
+        return jsonify({'message': 'Please provide a valid http(s):// or / path URL.'}), 400
+
+    cfg = {
+        'has_pdf': True,
+        'url': url,
+        'filename': filename,
+        'is_uploaded': False,
+        'updated_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    }
+    _save_resume_config(cfg)
+    return jsonify({'message': 'Resume link saved!', 'resume': cfg}), 200
+
+
+@api.route('/admin/resume', methods=['DELETE'])
+@token_required
+def admin_clear_resume(current_user):
+    path = _resume_file_path()
+    if os.path.exists(path):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    row = db.session.get(AppSetting, 'resume_config')
+    if row:
+        db.session.delete(row)
+        db.session.commit()
+    return jsonify({'message': 'Custom resume removed. Live ATS resume view is active.'}), 200

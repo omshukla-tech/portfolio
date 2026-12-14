@@ -126,6 +126,7 @@ export default function Home() {
   const [projects, setProjects] = useState(fallbackProjects);
   const [skills, setSkills] = useState(fallbackSkills);
   const [siteContent, setSiteContent] = useState(DEFAULT_SITE_CONTENT);
+  const [resumeUrl, setResumeUrl] = useState('/api/resume/file');
   const [formData, setFormData] = useState({ name: '', email: '', message: '' });
   const [formStatus, setFormStatus] = useState({ type: '', text: '' }); // 'success', 'error', 'loading'
 
@@ -136,10 +137,11 @@ export default function Home() {
     const controller = new AbortController();
 
     const load = async () => {
-      const [projectsRes, skillsRes, contentRes] = await Promise.allSettled([
+      const [projectsRes, skillsRes, contentRes, resumeRes] = await Promise.allSettled([
         fetch('/api/projects', { signal: controller.signal }),
         fetch('/api/skills', { signal: controller.signal }),
         fetch('/api/site-content', { signal: controller.signal }),
+        fetch('/api/resume', { signal: controller.signal }),
       ]);
 
       if (projectsRes.status === 'fulfilled' && projectsRes.value.ok) {
@@ -174,6 +176,17 @@ export default function Home() {
           }
         } catch {
           // Keep DEFAULT_SITE_CONTENT
+        }
+      }
+
+      if (resumeRes.status === 'fulfilled' && resumeRes.value.ok) {
+        try {
+          const data = await resumeRes.value.json();
+          if (data?.has_pdf && data?.url) {
+            setResumeUrl(data.url);
+          }
+        } catch {
+          // Keep default /api/resume/file
         }
       }
     };
@@ -259,7 +272,7 @@ export default function Home() {
       <AtmosphereLayer />
       <div className="film-reel">
         {/* Act I — Hero "Monolith": the gates part to reveal the developer. */}
-        <HeroMonolith content={siteContent.hero} />
+        <HeroMonolith content={siteContent.hero} resumeUrl={resumeUrl} />
 
       {/* Act II — About "The Approach": editorial pans in from the left. */}
       <AboutScene projects={projects} skills={skills} content={siteContent.about} />

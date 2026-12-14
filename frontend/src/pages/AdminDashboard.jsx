@@ -23,6 +23,11 @@ export default function AdminDashboard() {
   const [siteContent, setSiteContent] = useState(DEFAULT_SITE_CONTENT);
   const [contentFeedback, setContentFeedback] = useState({ type: '', text: '' });
   const [savingContent, setSavingContent] = useState(false);
+  const [resumeConfig, setResumeConfig] = useState({ has_pdf: false, url: '', filename: 'Om_Shukla_Resume.pdf', is_uploaded: false });
+  const [resumeUrlInput, setResumeUrlInput] = useState('');
+  const [resumeNameInput, setResumeNameInput] = useState('Om_Shukla_Resume.pdf');
+  const [resumeFeedback, setResumeFeedback] = useState({ type: '', text: '' });
+  const [uploadingResume, setUploadingResume] = useState(false);
 
   // Modals / Form States
   const [projectModal, setProjectModal] = useState({ open: false, isEdit: false, data: { id: null, name: '', bio: '', img: '', previewLink: '', codeLink: '', display_order: 0 } });
@@ -125,6 +130,18 @@ export default function AdminDashboard() {
         }
       })
       .catch(err => console.error("Error loading site content:", err));
+
+    // Load resume config
+    fetch('/api/resume')
+      .then(res => res.json())
+      .then(data => {
+        if (data && typeof data === 'object') {
+          setResumeConfig(data);
+          setResumeUrlInput(data.is_uploaded ? '' : (data.url || ''));
+          setResumeNameInput(data.filename || 'Om_Shukla_Resume.pdf');
+        }
+      })
+      .catch(err => console.error("Error loading resume config:", err));
   };
 
   const handleLoginSubmit = async (e) => {
@@ -461,6 +478,12 @@ export default function AdminDashboard() {
           onClick={() => setActiveTab('content')}
         >
           Site Content
+        </button>
+        <button 
+          className={`admin-nav-tab ${activeTab === 'resume' ? 'active' : ''}`}
+          onClick={() => setActiveTab('resume')}
+        >
+          Resume {resumeConfig.has_pdf ? '● PDF' : ''}
         </button>
       </div>
 
@@ -1108,6 +1131,158 @@ export default function AdminDashboard() {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* RESUME MANAGEMENT */}
+      {activeTab === 'resume' && (
+        <div className="admin-resume-manager">
+          <div className="admin-header-row">
+            <div>
+              <h2>Resume Manager</h2>
+              <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                Upload a PDF resume or paste a Google Drive / direct PDF URL. When none is set, a live ATS resume is generated from your portfolio.
+              </p>
+            </div>
+            {resumeConfig.has_pdf && (
+              <button
+                type="button"
+                className="btn-danger"
+                onClick={async () => {
+                  if (!window.confirm('Remove custom PDF and switch back to Live ATS Resume?')) return;
+                  setResumeFeedback({ type: '', text: '' });
+                  try {
+                    const res = await fetch('/api/admin/resume', {
+                      method: 'DELETE',
+                      headers: { Authorization: `Bearer ${token}` },
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Failed to remove resume');
+                    setResumeConfig({ has_pdf: false, url: '', filename: 'Om_Shukla_Resume.pdf', is_uploaded: false });
+                    setResumeUrlInput('');
+                    setResumeFeedback({ type: 'success', text: data.message });
+                  } catch (err) {
+                    setResumeFeedback({ type: 'error', text: err.message });
+                  }
+                }}
+              >
+                <i className="fas fa-trash" /> Remove Custom PDF
+              </button>
+            )}
+          </div>
+
+          {resumeFeedback.text && (
+            <div className={`admin-update-feedback ${resumeFeedback.type === 'error' ? 'is-error' : 'is-success'}`} style={{ marginBottom: '20px' }}>
+              {resumeFeedback.text}
+            </div>
+          )}
+
+          <div className="glass-panel" style={{ padding: '24px', marginBottom: '24px' }}>
+            <h3 style={{ marginBottom: '12px', fontSize: '18px' }}>Current Status</h3>
+            {resumeConfig.has_pdf ? (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+                <div>
+                  <span style={{ color: '#10b981', fontWeight: 600 }}>● Active PDF: </span>
+                  <span>{resumeConfig.filename}</span>
+                  <span style={{ fontSize: '12px', color: 'var(--text-secondary)', marginLeft: '8px' }}>
+                    ({resumeConfig.is_uploaded ? 'Uploaded File' : 'External Link'})
+                  </span>
+                </div>
+                <a href={resumeConfig.url} target="_blank" rel="noopener noreferrer" className="btn-secondary">
+                  <i className="fas fa-external-link-alt" /> Preview PDF
+                </a>
+              </div>
+            ) : (
+              <p style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>
+                No custom PDF uploaded yet. Visitors currently see the auto-generated Live ATS Resume View (with Print / Save PDF).
+              </p>
+            )}
+          </div>
+
+          <div className="glass-panel" style={{ padding: '24px', marginBottom: '24px' }}>
+            <h3 style={{ marginBottom: '12px', fontSize: '18px' }}>Option A: Upload PDF File (max 8 MB)</h3>
+            <input
+              type="file"
+              accept=".pdf,application/pdf"
+              disabled={uploadingResume}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                setUploadingResume(true);
+                setResumeFeedback({ type: '', text: '' });
+                try {
+                  const fd = new FormData();
+                  fd.append('file', file);
+                  const res = await fetch('/api/admin/resume/upload', {
+                    method: 'POST',
+                    headers: { Authorization: `Bearer ${token}` },
+                    body: fd,
+                  });
+                  const data = await res.json();
+                  if (!res.ok) throw new Error(data.message || 'Upload failed');
+                  setResumeConfig(data.resume);
+                  setResumeNameInput(data.resume.filename);
+                  setResumeUrlInput('');
+                  setResumeFeedback({ type: 'success', text: data.message });
+                } catch (err) {
+                  setResumeFeedback({ type: 'error', text: err.message });
+                } finally {
+                  setUploadingResume(false);
+                  e.target.value = '';
+                }
+              }}
+            />
+          </div>
+
+          <div className="glass-panel" style={{ padding: '24px' }}>
+            <h3 style={{ marginBottom: '12px', fontSize: '18px' }}>Option B: External PDF / Google Drive Link</h3>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setResumeFeedback({ type: '', text: '' });
+                try {
+                  const res = await fetch('/api/admin/resume', {
+                    method: 'PUT',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      Authorization: `Bearer ${token}`,
+                    },
+                    body: JSON.stringify({ url: resumeUrlInput, filename: resumeNameInput }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) throw new Error(data.message || 'Save failed');
+                  setResumeConfig(data.resume);
+                  setResumeFeedback({ type: 'success', text: data.message });
+                } catch (err) {
+                  setResumeFeedback({ type: 'error', text: err.message });
+                }
+              }}
+            >
+              <div className="form-group">
+                <label>Resume URL</label>
+                <input
+                  type="url"
+                  className="form-control"
+                  placeholder="https://drive.google.com/file/d/.../view"
+                  value={resumeUrlInput}
+                  onChange={(e) => setResumeUrlInput(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label>Display Filename</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={resumeNameInput}
+                  onChange={(e) => setResumeNameInput(e.target.value)}
+                />
+              </div>
+              <button type="submit" className="btn-primary">
+                <i className="fas fa-link" /> Save Resume Link
+              </button>
+            </form>
           </div>
         </div>
       )}

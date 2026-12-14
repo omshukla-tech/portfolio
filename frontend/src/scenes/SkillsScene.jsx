@@ -671,7 +671,7 @@ function ConstellationVideoCanvas({
     const prevNodeZ = [];
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       w = Math.max(1, canvas.clientWidth || window.innerWidth);
       h = Math.max(1, canvas.clientHeight || window.innerHeight);
       const tw = Math.round(w * dpr);

@@ -50,7 +50,9 @@ def create_app(config_class=Config):
     @app.after_request
     def apply_security_headers(response):
         response.headers['X-Content-Type-Options'] = 'nosniff'
-        response.headers['X-Frame-Options'] = 'DENY'
+        response.headers['X-Frame-Options'] = (
+            'SAMEORIGIN' if request.path == '/api/resume/file' else 'DENY'
+        )
         response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
         if request.path.startswith('/api/auth') or (
             request.path.startswith('/api/contact') and request.method == 'GET'

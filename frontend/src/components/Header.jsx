@@ -1,12 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { isSoundEnabled, setSoundEnabled } from '../utils/soundFx';
+import useMagnetic from '../animation/useMagnetic';
 
 export default function Header() {
   const [isDark, setIsDark] = useState(true);
   const [soundOn, setSoundOn] = useState(isSoundEnabled);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [resumeUrl, setResumeUrl] = useState('/api/resume/file');
+  const navResumeRef = useMagnetic({ strength: 0.35 });
   const location = useLocation();
+
+  useEffect(() => {
+    fetch('/api/resume')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.has_pdf && data?.url) setResumeUrl(data.url);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     // Check local storage or system preference
@@ -126,6 +138,32 @@ export default function Header() {
         )}
 
         <div className="nav-controls">
+          {!isAdminRoute && (
+            <>
+              <a
+                ref={navResumeRef}
+                href={resumeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="nav-resume-btn"
+                aria-label="Open Resume PDF"
+                title="Open Resume in New Tab"
+              >
+                <i className="fas fa-file-alt" aria-hidden="true" />
+                <span>Resume</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent('portfolio:toggle-gravity'))}
+                className="sound-btn"
+                aria-label="Break Gravity Easter Egg"
+                title="Break Gravity (Shift + G)"
+              >
+                <i className="fas fa-bolt" style={{ color: '#67e8f9' }} />
+              </button>
+            </>
+          )}
+
           <button
             type="button"
             onClick={toggleSound}

@@ -12,9 +12,9 @@ import { shouldSkipIntro } from './introGate';
  * pointer to give the void real depth.
  */
 
-const DESKTOP_COUNT = 1050;
-const LOW_POWER_COUNT = 650;
-const MOBILE_COUNT = 320;
+const DESKTOP_COUNT = 520;
+const LOW_POWER_COUNT = 340;
+const MOBILE_COUNT = 180;
 
 const vertexShader = /* glsl */ `
   uniform float uTime;
@@ -154,10 +154,10 @@ export default function DustCanvas() {
         alpha: true,
         stencil: false,
         depth: false,
-        powerPreference: isCompact ? 'default' : 'high-performance',
+        powerPreference: 'default',
       }}
       camera={{ position: [0, 0, 6], fov: 60 }}
-      dpr={isCompact ? 1 : [1, 1.25]}
+      dpr={1}
       style={{ position: 'absolute', inset: 0 }}
     >
       <Dust count={count} />

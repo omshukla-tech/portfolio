@@ -40,10 +40,10 @@ export default function CustomCursor() {
 
     let w = window.innerWidth;
     let h = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = 1;
 
     const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = 1;
       w = window.innerWidth;
       h = window.innerHeight;
       canvas.width = Math.round(w * dpr);
@@ -153,11 +153,8 @@ export default function CustomCursor() {
         ctx.lineTo(rightPts[0].x, rightPts[0].y);
         ctx.closePath();
 
-        ctx.shadowColor = `hsla(${hueBase}, 100%, 62%, ${(0.55 * alphaScale).toFixed(3)})`;
-        ctx.shadowBlur = isHover ? 18 : 12;
         ctx.fillStyle = ribbonGrad;
         ctx.fill();
-        ctx.shadowBlur = 0;
 
         // Luminous RGB pointer tip orb
         const glow = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, tipRadius * 3.6);
