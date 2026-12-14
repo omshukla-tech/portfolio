@@ -44,7 +44,8 @@ export default function IntroVideo({ onReveal, onComplete }) {
   onRevealRef.current = onReveal;
   onCompleteRef.current = onComplete;
 
-  const isMobileIntro = shouldSkipIntro();
+  const isMobileIntroRef = useRef(shouldSkipIntro());
+  const isMobileIntro = isMobileIntroRef.current;
   const detectReducedMotion = () =>
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -119,15 +120,37 @@ export default function IntroVideo({ onReveal, onComplete }) {
       videoEl.addEventListener('ended', handleEnded);
       videoEl.addEventListener('error', handleVideoError);
 
-      // Mobile browsers (iOS Safari / Android Chrome) require muted=true from the
-      // start for reliable autoplay; desktop tries unmuted first.
-      if (isMobileIntro) {
+      // Mobile browsers (iOS Safari / Android Chrome) require the DOM muted/playsinline
+      // attributes set explicitly before play() — React only sets .muted as a property.
+      const tryMobilePlay = () => {
+        if (!videoEl || cancelled || state.finished) return;
+        videoEl.defaultMuted = true;
         videoEl.muted = true;
+        videoEl.setAttribute('muted', '');
+        videoEl.setAttribute('playsinline', '');
+        videoEl.setAttribute('webkit-playsinline', '');
         setIsMuted(true);
-        const mobilePlay = videoEl.play();
-        if (mobilePlay && typeof mobilePlay.catch === 'function') {
-          mobilePlay.catch(() => handleVideoError());
+        const p = videoEl.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            // Do NOT skip the video immediately; wait for canplay or user tap.
+          });
         }
+      };
+
+      const onCanPlay = () => {
+        if (videoEl.paused && !state.finished) {
+          if (isMobileIntroRef.current) {
+            tryMobilePlay();
+          } else {
+            videoEl.play().catch(() => {});
+          }
+        }
+      };
+      videoEl.addEventListener('canplay', onCanPlay);
+
+      if (isMobileIntroRef.current) {
+        tryMobilePlay();
         gestureEvents.forEach((e) =>
           window.addEventListener(e, unmuteOnGesture, { passive: true })
         );
@@ -140,7 +163,7 @@ export default function IntroVideo({ onReveal, onComplete }) {
             setIsMuted(true);
             const mutedPlay = videoEl.play();
             if (mutedPlay && typeof mutedPlay.catch === 'function') {
-              mutedPlay.catch(() => handleVideoError());
+              mutedPlay.catch(() => {});
             }
             gestureEvents.forEach((e) =>
               window.addEventListener(e, unmuteOnGesture, { passive: true })
@@ -150,15 +173,17 @@ export default function IntroVideo({ onReveal, onComplete }) {
       }
 
       // Only release the lock if the video truly failed to start after buffering window
-      // (mobile networks need >1.8s to fetch initial MP4 chunks alongside JS bundles).
       timeouts.push(
         setTimeout(() => {
           if (cancelled || state.finished) return;
           if (videoEl.paused && videoEl.currentTime === 0 && videoEl.readyState < 2) {
             handleVideoError();
           }
-        }, isMobileIntro ? 5500 : 2500)
+        }, isMobileIntroRef.current ? 6500 : 2500)
       );
+
+      // Clean up canplay listener inside cleanup below
+      timeouts.push(() => videoEl.removeEventListener('canplay', onCanPlay));
     } else {
       state.videoEnded = true;
     }
@@ -188,7 +213,10 @@ export default function IntroVideo({ onReveal, onComplete }) {
       }
       window.removeEventListener('load', handleSiteReady);
       gestureEvents.forEach((e) => window.removeEventListener(e, unmuteOnGesture));
-      timeouts.forEach(clearTimeout);
+      timeouts.forEach((t) => {
+        if (typeof t === 'function') t();
+        else clearTimeout(t);
+      });
     };
   }, []);
 
