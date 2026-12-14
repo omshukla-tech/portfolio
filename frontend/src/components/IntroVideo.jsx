@@ -46,16 +46,8 @@ export default function IntroVideo({ onReveal, onComplete }) {
 
   const isMobileIntroRef = useRef(shouldSkipIntro());
   const isMobileIntro = isMobileIntroRef.current;
-  const detectReducedMotion = () =>
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   useEffect(() => {
-    if (detectReducedMotion()) {
-      onRevealRef.current?.();
-      onCompleteRef.current?.();
-      return;
-    }
 
     const videoEl = videoRef.current;
     let cancelled = false;
@@ -231,10 +223,6 @@ export default function IntroVideo({ onReveal, onComplete }) {
       });
     };
   }, []);
-
-  if (detectReducedMotion()) {
-    return null;
-  }
 
   return (
     <div

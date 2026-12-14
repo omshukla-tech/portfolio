@@ -14,9 +14,8 @@ const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 function App() {
   const shouldBypassIntro = () => {
     if (typeof window === 'undefined') return false;
-    const seen = sessionStorage.getItem('introSeen') === 'true';
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    return seen || reduced;
+    if (window.location.pathname.startsWith('/admin')) return true;
+    return sessionStorage.getItem('introSeen') === 'true';
   };
 
   // `introComplete` reveals the portfolio (opacity 1); `introDismissed`
@@ -32,17 +31,6 @@ function App() {
       setIntroComplete(true);
       setIntroDismissed(true);
     }
-
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onChange = () => {
-      if (mq.matches) {
-        setIntroComplete(true);
-        setIntroDismissed(true);
-      }
-    };
-    mq.addEventListener('change', onChange);
-
-    return () => mq.removeEventListener('change', onChange);
   }, []);
 
   return (
