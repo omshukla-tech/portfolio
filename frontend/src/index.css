@@ -2355,6 +2355,7 @@ html.cinematic-active body {
 .pv-stack {
   position: absolute;
   inset: 0;
+  will-change: transform, opacity;
 }
 /* Each project is its own full-scene composition; only one shows at a time. */
 .pv-item {
@@ -2367,26 +2368,41 @@ html.cinematic-active body {
   padding: 22vh 13vw 8vh 8vw;
   opacity: 0;
   visibility: hidden;
+  pointer-events: none;
   will-change: transform, opacity;
+}
+.pv-item[data-i="0"] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  z-index: 2;
 }
 .pv-item__media {
   position: relative;
   aspect-ratio: 16 / 11;
+  perspective: 1000px;
+  will-change: transform, opacity;
+}
+.pv-item__tilt {
+  position: relative;
+  width: 100%;
+  height: 100%;
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: 0 32px 72px rgba(0, 0, 0, 0.56);
-  contain: layout style paint;
   will-change: transform;
+  transform-style: preserve-3d;
   transition: border-color 0.25s ease;
 }
-.pv-item:hover .pv-item__media {
+.pv-item:hover .pv-item__tilt {
   border-color: rgba(255, 255, 255, 0.26);
 }
-.pv-item__media img {
+.pv-item__tilt img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  display: block;
 }
 .pv-item__index {
   display: block;
@@ -2423,7 +2439,7 @@ html.cinematic-active body {
 }
 
 /* Subtle white glass glare + pop-out badges on project cards */
-.pv-item__media::after {
+.pv-item__tilt::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -2437,7 +2453,7 @@ html.cinematic-active body {
   transition: opacity 0.25s ease;
   z-index: 3;
 }
-.pv-item:hover .pv-item__media::after {
+.pv-item:hover .pv-item__tilt::after {
   opacity: 1;
 }
 .pv-item__live-badge {

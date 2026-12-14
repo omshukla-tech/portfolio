@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import ScrollReveal from '../components/ScrollReveal';
 import { useSceneDirector } from '../animation/SceneDirector';
 import useScene from '../animation/useScene';
@@ -53,16 +53,30 @@ export default function ProjectsScene({ projects, onCardEnter, onCardLeave }) {
   const scopeRef = useRef(null);
   useScrambleScope(scopeRef, cinematic);
 
-  const hoverTiltRef = useRef({ raf: 0, card: null, media: null, rect: null, x: 0, y: 0 });
+  const hoverTiltRef = useRef({ raf: 0, card: null, tiltEl: null, x: 0, y: 0 });
+
+  useEffect(() => {
+    const ref = hoverTiltRef;
+    return () => {
+      if (ref.current.raf) cancelAnimationFrame(ref.current.raf);
+    };
+  }, []);
+
+  const resetTilt = (card) => {
+    if (!card) return;
+    const tiltEl = card.querySelector('.pv-item__tilt') || card.querySelector('.pv-item__media');
+    if (tiltEl) {
+      tiltEl.style.transition = 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)';
+      tiltEl.style.transform = 'perspective(1000px) rotateY(0deg) rotateX(0deg) scale3d(1, 1, 1)';
+    }
+  };
 
   const handleCardEnterTilt = (e) => {
     onCardEnter?.(e);
     if (!cinematic) return;
     const card = e.currentTarget;
-    const media = card.querySelector('.pv-item__media');
     hoverTiltRef.current.card = card;
-    hoverTiltRef.current.media = media || card;
-    hoverTiltRef.current.rect = (media || card).getBoundingClientRect();
+    hoverTiltRef.current.tiltEl = card.querySelector('.pv-item__tilt') || card.querySelector('.pv-item__media');
   };
 
   const handleCardMove = (e) => {
@@ -70,26 +84,30 @@ export default function ProjectsScene({ projects, onCardEnter, onCardLeave }) {
     const st = hoverTiltRef.current;
     st.x = e.clientX;
     st.y = e.clientY;
-    if (!st.card) {
+    if (!st.card || st.card !== e.currentTarget) {
       st.card = e.currentTarget;
-      st.media = st.card.querySelector('.pv-item__media') || st.card;
-    }
-    if (!st.rect && st.media) {
-      st.rect = st.media.getBoundingClientRect();
+      st.tiltEl = st.card.querySelector('.pv-item__tilt') || st.card.querySelector('.pv-item__media');
     }
     if (st.raf) return;
 
     st.raf = requestAnimationFrame(() => {
       st.raf = 0;
-      const { card, media, rect } = st;
-      if (!card || !media || !rect) return;
-      const nx = Math.max(-0.5, Math.min(0.5, (st.x - rect.left) / (rect.width || 1) - 0.5));
-      const ny = Math.max(-0.5, Math.min(0.5, (st.y - rect.top) / (rect.height || 1) - 0.5));
+      const { card, tiltEl } = st;
+      if (!card || !tiltEl) return;
+      if (parseFloat(getComputedStyle(card).opacity) < 0.35) {
+        resetTilt(card);
+        return;
+      }
+      const rect = tiltEl.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return;
+
+      const nx = Math.max(-0.5, Math.min(0.5, (st.x - rect.left) / rect.width - 0.5));
+      const ny = Math.max(-0.5, Math.min(0.5, (st.y - rect.top) / rect.height - 0.5));
 
       card.style.setProperty('--glare-x', `${((nx + 0.5) * 100).toFixed(1)}%`);
       card.style.setProperty('--glare-y', `${((ny + 0.5) * 100).toFixed(1)}%`);
-      media.style.transition = 'transform 0.14s ease-out';
-      media.style.transform = `perspective(1000px) rotateY(${(nx * 16).toFixed(2)}deg) rotateX(${(-ny * 12).toFixed(2)}deg) scale3d(1.03, 1.03, 1)`;
+      tiltEl.style.transition = 'transform 0.14s ease-out';
+      tiltEl.style.transform = `perspective(1000px) rotateY(${(nx * 14).toFixed(2)}deg) rotateX(${(-ny * 10).toFixed(2)}deg) scale3d(1.025, 1.025, 1)`;
     });
   };
 
@@ -101,12 +119,9 @@ export default function ProjectsScene({ projects, onCardEnter, onCardLeave }) {
       cancelAnimationFrame(st.raf);
       st.raf = 0;
     }
-    const media = e.currentTarget.querySelector('.pv-item__media') || e.currentTarget;
-    media.style.transition = 'transform 0.5s cubic-bezier(0.22, 1, 0.36, 1)';
-    media.style.transform = 'perspective(1000px) rotateY(0deg) rotateX(0deg) scale3d(1, 1, 1)';
+    resetTilt(e.currentTarget);
     st.card = null;
-    st.media = null;
-    st.rect = null;
+    st.tiltEl = null;
   };
 
   const distance = useMemo(
@@ -132,22 +147,10 @@ export default function ProjectsScene({ projects, onCardEnter, onCardLeave }) {
             0
           )
           .fromTo(
-            '.pv-item[data-i="0"]',
-            { autoAlpha: 0, z: -380, rotationX: 35, rotationY: -25, scale: 0.72 },
-            { autoAlpha: 1, z: 0, rotationX: 0, rotationY: 0, scale: 1, ease: 'power3.out', duration: 0.85 },
+            '.pv-stack',
+            { autoAlpha: 0, z: -340, rotationX: 24, scale: 0.78 },
+            { autoAlpha: 1, z: 0, rotationX: 0, scale: 1, ease: 'power3.out', duration: 0.85 },
             0.08
-          )
-          .fromTo(
-            '.pv-item[data-i="0"] .pv-item__media',
-            { autoAlpha: 0, scale: 1.12, y: 24 },
-            { autoAlpha: 1, scale: 1, y: 0, ease: 'power3.out', duration: 0.75 },
-            0.12
-          )
-          .fromTo(
-            '.pv-item[data-i="0"] .pv-item__info',
-            { x: 110, y: -50, rotationY: 22 },
-            { x: 0, y: 0, rotationY: 0, ease: 'power3.out', duration: 0.75 },
-            0.16
           );
       },
       build: (tl) => {
@@ -162,16 +165,19 @@ export default function ProjectsScene({ projects, onCardEnter, onCardLeave }) {
 
         for (let i = 0; i < transitions; i += 1) {
           const at = i * seg;
-          tl.to(
-            `.pv-item[data-i="${i}"]`,
-            { autoAlpha: 0, xPercent: -30, yPercent: -14, rotationY: 55, rotationX: 10, z: -260, scale: 0.8, ease: 'power2.in', duration: seg * 0.45 },
-            at + seg * 0.14
-          ).fromTo(
-            `.pv-item[data-i="${i + 1}"]`,
-            { autoAlpha: 0, xPercent: 30, yPercent: 14, rotationY: -55, rotationX: -10, z: -260, scale: 0.8 },
-            { autoAlpha: 1, xPercent: 0, yPercent: 0, rotationY: 0, rotationX: 0, z: 0, scale: 1, ease: 'power3.out', duration: seg * 0.52 },
-            at + seg * 0.42
-          );
+          tl.set(`.pv-item[data-i="${i}"]`, { pointerEvents: 'none', zIndex: 1 }, at + seg * 0.12)
+            .to(
+              `.pv-item[data-i="${i}"]`,
+              { autoAlpha: 0, xPercent: -28, yPercent: -12, rotationY: 48, rotationX: 8, z: -240, scale: 0.82, ease: 'power2.in', duration: seg * 0.36 },
+              at + seg * 0.12
+            )
+            .set(`.pv-item[data-i="${i + 1}"]`, { pointerEvents: 'auto', zIndex: 2 }, at + seg * 0.44)
+            .fromTo(
+              `.pv-item[data-i="${i + 1}"]`,
+              { autoAlpha: 0, xPercent: 28, yPercent: 12, rotationY: -48, rotationX: -8, z: -240, scale: 0.82 },
+              { autoAlpha: 1, xPercent: 0, yPercent: 0, rotationY: 0, rotationX: 0, z: 0, scale: 1, ease: 'power3.out', duration: seg * 0.44 },
+              at + seg * 0.44
+            );
         }
       },
     },
@@ -242,11 +248,13 @@ export default function ProjectsScene({ projects, onCardEnter, onCardLeave }) {
               onMouseLeave={handleCardLeaveTilt}
             >
               <div className="pv-item__media">
-                <img src={project.img} alt={project.name} width="800" height="550" loading="eager" decoding="async" fetchPriority="low" />
-                <span className={`pv-item__live-badge${hasLive ? ' is-live' : ''}`}>
-                  <span className="pv-item__live-dot" aria-hidden="true" />
-                  {hasLive ? 'Live Preview' : 'Featured Build'}
-                </span>
+                <div className="pv-item__tilt">
+                  <img src={project.img} alt={project.name} width="800" height="550" loading="eager" decoding="async" fetchPriority="low" />
+                  <span className={`pv-item__live-badge${hasLive ? ' is-live' : ''}`}>
+                    <span className="pv-item__live-dot" aria-hidden="true" />
+                    {hasLive ? 'Live Preview' : 'Featured Build'}
+                  </span>
+                </div>
               </div>
               <div className="pv-item__info">
                 <span className="pv-item__index">{String(i + 1).padStart(2, '0')} / {String(projects.length).padStart(2, '0')}</span>
