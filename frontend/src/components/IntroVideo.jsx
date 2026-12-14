@@ -104,11 +104,18 @@ export default function IntroVideo({ onReveal, onComplete }) {
     // Browsers block autoplay *with sound* until the user has interacted with
     // the page. So we try to play unmuted; if that's rejected we fall back to
     // muted playback (always allowed) and unmute on the first user gesture.
-    const gestureEvents = ['pointerdown', 'touchstart', 'keydown'];
+    const gestureEvents = ['click', 'keydown'];
     const unmuteOnGesture = () => {
       if (videoEl) {
         videoEl.muted = false;
-        videoEl.play().catch(() => {});
+        const p = videoEl.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            videoEl.muted = true;
+            setIsMuted(true);
+            videoEl.play().catch(() => {});
+          });
+        }
       }
       setIsMuted(false);
       gestureEvents.forEach((e) => window.removeEventListener(e, unmuteOnGesture));
@@ -172,14 +179,19 @@ export default function IntroVideo({ onReveal, onComplete }) {
         }
       }
 
-      // Only release the lock if the video truly failed to start after buffering window
+      // Only release the lock if the video truly failed to start AND is not actively downloading
       timeouts.push(
         setTimeout(() => {
           if (cancelled || state.finished) return;
-          if (videoEl.paused && videoEl.currentTime === 0 && videoEl.readyState < 2) {
+          if (
+            videoEl.paused &&
+            videoEl.currentTime === 0 &&
+            videoEl.readyState < 2 &&
+            videoEl.networkState !== 2
+          ) {
             handleVideoError();
           }
-        }, isMobileIntroRef.current ? 6500 : 2500)
+        }, isMobileIntroRef.current ? 8500 : 2500)
       );
 
       // Clean up canplay listener inside cleanup below
@@ -240,8 +252,12 @@ export default function IntroVideo({ onReveal, onComplete }) {
       />
       {isMuted && (
         <button
+          type="button"
           className="intro-video__unmute-btn"
-          onClick={() => unmuteRef.current?.()}
+          onClick={(e) => {
+            e.stopPropagation();
+            unmuteRef.current?.();
+          }}
           aria-label="Unmute video"
         >
           <span className="unmute-icon">🔊</span>
