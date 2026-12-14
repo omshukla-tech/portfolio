@@ -35,7 +35,7 @@ export default function IntroVideo({ onReveal, onComplete }) {
   const videoRef = useRef(null);
   const unmuteRef = useRef(null);
   const [fadeOut, setFadeOut] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
+  const [isMuted, setIsMuted] = useState(() => shouldSkipIntro());
 
   // Keep the callbacks in refs so the setup effect can run exactly once
   // (empty deps) regardless of parent re-renders — the video never restarts.
@@ -119,32 +119,45 @@ export default function IntroVideo({ onReveal, onComplete }) {
       videoEl.addEventListener('ended', handleEnded);
       videoEl.addEventListener('error', handleVideoError);
 
-      videoEl.muted = false;
-      const playWithSound = videoEl.play();
-      if (playWithSound && typeof playWithSound.then === 'function') {
-        playWithSound.catch(() => {
-          // Unmuted autoplay blocked — play muted, unmute on first interaction.
-          videoEl.muted = true;
-          setIsMuted(true);
-          const mutedPlay = videoEl.play();
-          if (mutedPlay && typeof mutedPlay.catch === 'function') {
-            mutedPlay.catch(() => handleVideoError());
-          }
-          gestureEvents.forEach((e) =>
-            window.addEventListener(e, unmuteOnGesture, { passive: true })
-          );
-        });
+      // Mobile browsers (iOS Safari / Android Chrome) require muted=true from the
+      // start for reliable autoplay; desktop tries unmuted first.
+      if (isMobileIntro) {
+        videoEl.muted = true;
+        setIsMuted(true);
+        const mobilePlay = videoEl.play();
+        if (mobilePlay && typeof mobilePlay.catch === 'function') {
+          mobilePlay.catch(() => handleVideoError());
+        }
+        gestureEvents.forEach((e) =>
+          window.addEventListener(e, unmuteOnGesture, { passive: true })
+        );
+      } else {
+        videoEl.muted = false;
+        const playWithSound = videoEl.play();
+        if (playWithSound && typeof playWithSound.then === 'function') {
+          playWithSound.catch(() => {
+            videoEl.muted = true;
+            setIsMuted(true);
+            const mutedPlay = videoEl.play();
+            if (mutedPlay && typeof mutedPlay.catch === 'function') {
+              mutedPlay.catch(() => handleVideoError());
+            }
+            gestureEvents.forEach((e) =>
+              window.addEventListener(e, unmuteOnGesture, { passive: true })
+            );
+          });
+        }
       }
 
-      // If video fails to start advancing (Low Power Mode / Data Saver / strict WebView),
-      // release the lock instead of trapping the visitor on a black screen.
+      // Only release the lock if the video truly failed to start after buffering window
+      // (mobile networks need >1.8s to fetch initial MP4 chunks alongside JS bundles).
       timeouts.push(
         setTimeout(() => {
           if (cancelled || state.finished) return;
-          if (videoEl.paused && videoEl.currentTime === 0) {
+          if (videoEl.paused && videoEl.currentTime === 0 && videoEl.readyState < 2) {
             handleVideoError();
           }
-        }, 1800)
+        }, isMobileIntro ? 5500 : 2500)
       );
     } else {
       state.videoEnded = true;
@@ -192,6 +205,7 @@ export default function IntroVideo({ onReveal, onComplete }) {
         ref={videoRef}
         className="intro-video__media"
         src={isMobileIntro ? '/video-mobile.mp4' : '/video.mp4'}
+        muted={isMobileIntro || isMuted}
         autoPlay
         playsInline
         preload="auto"
