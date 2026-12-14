@@ -44,10 +44,13 @@ export default function IntroVideo({ onReveal, onComplete }) {
   onRevealRef.current = onReveal;
   onCompleteRef.current = onComplete;
 
-  const detectCinematic = () => !shouldSkipIntro();
+  const isMobileIntro = shouldSkipIntro();
+  const detectReducedMotion = () =>
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   useEffect(() => {
-    if (!detectCinematic()) {
+    if (detectReducedMotion()) {
       onRevealRef.current?.();
       onCompleteRef.current?.();
       return;
@@ -176,7 +179,7 @@ export default function IntroVideo({ onReveal, onComplete }) {
     };
   }, []);
 
-  if (!detectCinematic()) {
+  if (detectReducedMotion()) {
     return null;
   }
 
@@ -188,7 +191,7 @@ export default function IntroVideo({ onReveal, onComplete }) {
       <video
         ref={videoRef}
         className="intro-video__media"
-        src="/video.mp4"
+        src={isMobileIntro ? '/video-mobile.mp4' : '/video.mp4'}
         autoPlay
         playsInline
         preload="auto"

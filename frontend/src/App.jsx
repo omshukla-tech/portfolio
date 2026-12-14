@@ -7,47 +7,42 @@ import CustomCursor from './components/CustomCursor';
 import SmoothScrollProvider from './animation/SmoothScrollProvider';
 import IntroVideo from './components/IntroVideo';
 import SiteUpdateOverlay from './components/SiteUpdateOverlay';
-import { shouldSkipIntro } from './animation/introGate';
 import Home from './pages/Home';
 
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 
 function App() {
-  const isMobileOrSeen = () => {
+  const shouldBypassIntro = () => {
     if (typeof window === 'undefined') return false;
     const seen = sessionStorage.getItem('introSeen') === 'true';
-    return seen || shouldSkipIntro();
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return seen || reduced;
   };
 
   // `introComplete` reveals the portfolio (opacity 1); `introDismissed`
   // unmounts the video after it has finished cross-fading out. Keeping them
   // separate lets the video stay mounted, on top, through the fade so the
   // reveal is seamless.
-  const [introComplete, setIntroComplete] = useState(isMobileOrSeen);
-  const [introDismissed, setIntroDismissed] = useState(isMobileOrSeen);
+  const [introComplete, setIntroComplete] = useState(shouldBypassIntro);
+  const [introDismissed, setIntroDismissed] = useState(shouldBypassIntro);
   const [siteBlocked, setSiteBlocked] = useState(false);
 
   useEffect(() => {
-    const seen = sessionStorage.getItem('introSeen') === 'true';
-    if (seen || shouldSkipIntro()) {
+    if (shouldBypassIntro()) {
       setIntroComplete(true);
       setIntroDismissed(true);
     }
 
-    const mqs = [
-      window.matchMedia('(prefers-reduced-motion: reduce)'),
-      window.matchMedia('(pointer: coarse)'),
-      window.matchMedia('(max-width: 900px)'),
-    ];
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const onChange = () => {
-      if (shouldSkipIntro()) {
+      if (mq.matches) {
         setIntroComplete(true);
         setIntroDismissed(true);
       }
     };
-    mqs.forEach((mq) => mq.addEventListener('change', onChange));
+    mq.addEventListener('change', onChange);
 
-    return () => mqs.forEach((mq) => mq.removeEventListener('change', onChange));
+    return () => mq.removeEventListener('change', onChange);
   }, []);
 
   return (
