@@ -3,6 +3,9 @@ import ScrollReveal from '../components/ScrollReveal';
 import { useSceneDirector } from '../animation/SceneDirector';
 import useScene from '../animation/useScene';
 import { useScrambleScope } from '../animation/useTextScramble';
+import { DEFAULT_SITE_CONTENT } from '../data/defaultSiteContent';
+
+const DEFAULT_ENTRIES = DEFAULT_SITE_CONTENT.journey;
 
 // Act III atmosphere: a cool cyan "blueprint" — the record of the work.
 // `from` matches About's `to` for seamless color continuity.
@@ -11,31 +14,8 @@ const EXPERIENCE_ATMOSPHERE = {
   to: { bg: [0.01, 0.03, 0.05], fog: 0.32, dust: 0.5, dustSpeed: 0.06, accent: [0.2, 0.7, 0.95] },
 };
 
-const ENTRIES = [
-  {
-    id: 'cognevance',
-    date: 'Jun 2026 — Present',
-    year: '26',
-    title: 'Full Stack Backend Developer Intern',
-    org: 'Cognevance Technology',
-    desc: 'Developing full-stack web applications utilizing Python, Flask, and SQL. Focusing on building secure authentication filters, session handling validation loops, and crafting robust RESTful APIs.',
-  },
-  {
-    id: 'codec',
-    date: 'Jun 2026 — Jul 2026',
-    year: '26',
-    title: 'Python Developer Intern',
-    org: 'Codec Technologies',
-    desc: 'Engineered Flask web applications utilizing dynamic routing structures and Jinja2 templates. Designed relational database schemas with SQLite, and managed backend CRUD operations cleanly.',
-  },
-];
-
-/**
- * Act V — "The Record". A pinned blueprint: a luminous spine fills downward as
- * a fixed camera advances, and each experience entry locks into place in
- * sequence with an oversized year marker.
- */
-export default function ExperienceScene() {
+export default function ExperienceScene({ entries }) {
+  const ENTRIES = Array.isArray(entries) && entries.length ? entries : DEFAULT_ENTRIES;
   const { cinematic } = useSceneDirector();
   const scopeRef = useRef(null);
   useScrambleScope(scopeRef, cinematic);
@@ -108,7 +88,7 @@ export default function ExperienceScene() {
         });
       },
     },
-    [cinematic, distance]
+    [cinematic, distance, ENTRIES.length]
   );
 
   // ── Fallback: original timeline (mobile / reduced-motion).

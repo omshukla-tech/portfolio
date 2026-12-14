@@ -8,6 +8,7 @@ import SkillsScene from '../scenes/SkillsScene';
 import ProjectsScene from '../scenes/ProjectsScene';
 import ExperienceScene from '../scenes/ExperienceScene';
 import ContactScene from '../scenes/ContactScene';
+import { DEFAULT_SITE_CONTENT, mergeSiteContent } from '../data/defaultSiteContent';
 
 // Default fallback data if API is not accessible
 const fallbackProjects = [
@@ -124,19 +125,21 @@ export default function Home() {
   // if the API returns real data.
   const [projects, setProjects] = useState(fallbackProjects);
   const [skills, setSkills] = useState(fallbackSkills);
+  const [siteContent, setSiteContent] = useState(DEFAULT_SITE_CONTENT);
   const [formData, setFormData] = useState({ name: '', email: '', message: '' });
   const [formStatus, setFormStatus] = useState({ type: '', text: '' }); // 'success', 'error', 'loading'
 
   const hasApiUpdateRef = React.useRef(false);
 
-  // Fetch Projects and Skills from Flask API in parallel, with fallbacks
+  // Fetch Projects, Skills, and Site Content from Flask API in parallel, with fallbacks
   useEffect(() => {
     const controller = new AbortController();
 
     const load = async () => {
-      const [projectsRes, skillsRes] = await Promise.allSettled([
+      const [projectsRes, skillsRes, contentRes] = await Promise.allSettled([
         fetch('/api/projects', { signal: controller.signal }),
         fetch('/api/skills', { signal: controller.signal }),
+        fetch('/api/site-content', { signal: controller.signal }),
       ]);
 
       if (projectsRes.status === 'fulfilled' && projectsRes.value.ok) {
@@ -160,6 +163,17 @@ export default function Home() {
           }
         } catch {
           // Keep fallbackSkills
+        }
+      }
+
+      if (contentRes.status === 'fulfilled' && contentRes.value.ok) {
+        try {
+          const data = await contentRes.value.json();
+          if (data && typeof data === 'object') {
+            setSiteContent(mergeSiteContent(data));
+          }
+        } catch {
+          // Keep DEFAULT_SITE_CONTENT
         }
       }
     };
@@ -245,13 +259,13 @@ export default function Home() {
       <AtmosphereLayer />
       <div className="film-reel">
         {/* Act I — Hero "Monolith": the gates part to reveal the developer. */}
-        <HeroMonolith />
+        <HeroMonolith content={siteContent.hero} />
 
       {/* Act II — About "The Approach": editorial pans in from the left. */}
-      <AboutScene />
+      <AboutScene projects={projects} skills={skills} content={siteContent.about} />
 
       {/* Act III — Experience "The Record": pinned blueprint timeline. */}
-      <ExperienceScene />
+      <ExperienceScene entries={siteContent.journey} />
 
       {/* Act IV — Projects "The Gallery": pinned cross-fade gallery. */}
       <ProjectsScene

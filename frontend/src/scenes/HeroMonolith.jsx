@@ -7,8 +7,9 @@ import useScene from '../animation/useScene';
 import useMagnetic from '../animation/useMagnetic';
 import { getAtmosphereStore } from '../animation/atmosphere';
 import { shouldSkipIntro } from '../animation/introGate';
+import { DEFAULT_SITE_CONTENT } from '../data/defaultSiteContent';
 
-const WORDMARK = 'OM SHUKLA';
+const DEFAULT_HERO = DEFAULT_SITE_CONTENT.hero;
 
 // Atmosphere arc for Act I: a calm blue void that thickens and accelerates into
 // darkness as the gates part — the next scene then bleeds in from here.
@@ -22,7 +23,7 @@ const HERO_ATMOSPHERE = {
  * markup. Shared by both the cinematic and the fallback layouts so the content
  * exists exactly once in meaning.
  */
-function HeroContent({ scrollTo }) {
+function HeroContent({ scrollTo, hero }) {
   const viewProjectsRef = useMagnetic({ strength: 0.4 });
   const getInTouchRef = useMagnetic({ strength: 0.4 });
 
@@ -33,11 +34,9 @@ function HeroContent({ scrollTo }) {
 
   return (
     <>
-      <span className="hero-subtitle">Om Shukla</span>
-      <h1 className="hero-title">Full Stack Backend Developer &amp; Python Engineer</h1>
-      <p className="hero-desc">
-        Developing clean, secure server architectures. Crafting dynamic RESTful APIs and modern frontend interfaces.
-      </p>
+      <span className="hero-subtitle">{hero.kicker}</span>
+      <h1 className="hero-title">{hero.title}</h1>
+      <p className="hero-desc">{hero.desc}</p>
       <div className="hero-cta">
         <a ref={viewProjectsRef} href="#projects" onClick={(e) => go(e, 'projects')} className="btn-primary" data-cursor-grow>
           View Projects
@@ -50,7 +49,9 @@ function HeroContent({ scrollTo }) {
   );
 }
 
-export default function HeroMonolith() {
+export default function HeroMonolith({ content }) {
+  const hero = content || DEFAULT_HERO;
+  const wordmark = (hero.wordmark || DEFAULT_HERO.wordmark).toUpperCase();
   const { cinematic, reducedMotion } = useSceneDirector();
   const { scrollTo } = useSmoothScroll();
   const scopeRef = useRef(null);
@@ -332,7 +333,7 @@ export default function HeroMonolith() {
       <section id="home" className="hero">
         <ScrollReveal>
           <div className="reveal-hidden">
-            <HeroContent scrollTo={scrollTo} />
+            <HeroContent scrollTo={scrollTo} hero={hero} />
           </div>
         </ScrollReveal>
         <div className="scroll-indicator">
@@ -349,16 +350,16 @@ export default function HeroMonolith() {
       <div className="hero-stage">
         <div className="hero-portal-ring" aria-hidden="true" />
         <div className="monolith" ref={monolithRef} aria-hidden="true">
-          <span className="monolith__spacer">{WORDMARK}</span>
+          <span className="monolith__spacer">{wordmark}</span>
           <span className="monolith__half monolith__half--left">
-            {WORDMARK.split('').map((ch, idx) => (
+            {wordmark.split('').map((ch, idx) => (
               <span key={`l-${idx}`} className="monolith__char">
                 {ch === ' ' ? '\u00A0' : ch}
               </span>
             ))}
           </span>
           <span className="monolith__half monolith__half--right">
-            {WORDMARK.split('').map((ch, idx) => (
+            {wordmark.split('').map((ch, idx) => (
               <span key={`r-${idx}`} className="monolith__char">
                 {ch === ' ' ? '\u00A0' : ch}
               </span>
@@ -367,7 +368,7 @@ export default function HeroMonolith() {
         </div>
 
         <div className="scene-hero__reveal">
-          <HeroContent scrollTo={scrollTo} />
+          <HeroContent scrollTo={scrollTo} hero={hero} />
         </div>
       </div>
 

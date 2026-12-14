@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { DEFAULT_SITE_CONTENT, mergeSiteContent } from '../data/defaultSiteContent';
 
 const TOKEN_KEY = 'admin_session_token';
 
@@ -19,6 +20,9 @@ export default function AdminDashboard() {
   const [updateResponses, setUpdateResponses] = useState([]);
   const [updateForm, setUpdateForm] = useState({ message: '', update_type: 'blocking' });
   const [updateFeedback, setUpdateFeedback] = useState({ type: '', text: '' });
+  const [siteContent, setSiteContent] = useState(DEFAULT_SITE_CONTENT);
+  const [contentFeedback, setContentFeedback] = useState({ type: '', text: '' });
+  const [savingContent, setSavingContent] = useState(false);
 
   // Modals / Form States
   const [projectModal, setProjectModal] = useState({ open: false, isEdit: false, data: { id: null, name: '', bio: '', img: '', previewLink: '', codeLink: '', display_order: 0 } });
@@ -111,6 +115,16 @@ export default function AdminDashboard() {
         setUpdateResponses(Array.isArray(data.responses) ? data.responses : []);
       })
       .catch(err => console.error("Error loading site update:", err));
+
+    // Load editable site content (Hero, About, Journey)
+    fetch('/api/site-content')
+      .then(res => res.json())
+      .then(data => {
+        if (data && typeof data === 'object') {
+          setSiteContent(mergeSiteContent(data));
+        }
+      })
+      .catch(err => console.error("Error loading site content:", err));
   };
 
   const handleLoginSubmit = async (e) => {
@@ -441,6 +455,12 @@ export default function AdminDashboard() {
           onClick={() => setActiveTab('updates')}
         >
           Add a Update {activeUpdate ? '● Live' : ''} ({updateResponses.length})
+        </button>
+        <button 
+          className={`admin-nav-tab ${activeTab === 'content' ? 'active' : ''}`}
+          onClick={() => setActiveTab('content')}
+        >
+          Site Content
         </button>
       </div>
 
@@ -792,6 +812,302 @@ export default function AdminDashboard() {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* SITE CONTENT EDITOR (HERO, ABOUT, JOURNEY) */}
+      {activeTab === 'content' && (
+        <div className="admin-content-editor">
+          <div className="admin-header-row">
+            <div>
+              <h2>Site Content Editor</h2>
+              <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                Edit Hero, About Me, and Professional Journey text shown on your portfolio.
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={async () => {
+                  if (!window.confirm('Reset Hero, About, and Journey text back to defaults?')) return;
+                  setContentFeedback({ type: '', text: '' });
+                  try {
+                    const res = await fetch('/api/admin/site-content/reset', {
+                      method: 'POST',
+                      headers: { Authorization: `Bearer ${token}` },
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Reset failed');
+                    setSiteContent(mergeSiteContent(data.content));
+                    setContentFeedback({ type: 'success', text: 'Site content reset to defaults!' });
+                  } catch (err) {
+                    setContentFeedback({ type: 'error', text: err.message });
+                  }
+                }}
+              >
+                Reset Defaults
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={savingContent}
+                onClick={async () => {
+                  setSavingContent(true);
+                  setContentFeedback({ type: '', text: '' });
+                  try {
+                    const res = await fetch('/api/admin/site-content', {
+                      method: 'PUT',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${token}`,
+                      },
+                      body: JSON.stringify(siteContent),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Save failed');
+                    setSiteContent(mergeSiteContent(data.content));
+                    setContentFeedback({ type: 'success', text: 'Site content saved! Reload your portfolio to see updates.' });
+                  } catch (err) {
+                    setContentFeedback({ type: 'error', text: err.message });
+                  } finally {
+                    setSavingContent(false);
+                  }
+                }}
+              >
+                <i className="fas fa-save" /> {savingContent ? 'Saving...' : 'Save Site Content'}
+              </button>
+            </div>
+          </div>
+
+          {contentFeedback.text && (
+            <div className={`admin-update-feedback ${contentFeedback.type === 'error' ? 'is-error' : 'is-success'}`} style={{ marginBottom: '20px' }}>
+              {contentFeedback.text}
+            </div>
+          )}
+
+          {/* HERO SECTION */}
+          <div className="glass-panel" style={{ padding: '24px', marginBottom: '24px' }}>
+            <h3 style={{ marginBottom: '16px', fontSize: '18px' }}>1. Hero Section</h3>
+            <div className="form-group">
+              <label>Big Background Wordmark</label>
+              <input
+                type="text"
+                className="form-control"
+                value={siteContent.hero.wordmark}
+                onChange={(e) => setSiteContent((prev) => ({ ...prev, hero: { ...prev.hero, wordmark: e.target.value } }))}
+              />
+            </div>
+            <div className="form-group">
+              <label>Kicker (Small Blue Name)</label>
+              <input
+                type="text"
+                className="form-control"
+                value={siteContent.hero.kicker}
+                onChange={(e) => setSiteContent((prev) => ({ ...prev, hero: { ...prev.hero, kicker: e.target.value } }))}
+              />
+            </div>
+            <div className="form-group">
+              <label>Main Headline</label>
+              <input
+                type="text"
+                className="form-control"
+                value={siteContent.hero.title}
+                onChange={(e) => setSiteContent((prev) => ({ ...prev, hero: { ...prev.hero, title: e.target.value } }))}
+              />
+            </div>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label>Hero Description</label>
+              <textarea
+                className="form-control"
+                rows="3"
+                value={siteContent.hero.desc}
+                onChange={(e) => setSiteContent((prev) => ({ ...prev, hero: { ...prev.hero, desc: e.target.value } }))}
+              />
+            </div>
+          </div>
+
+          {/* ABOUT SECTION */}
+          <div className="glass-panel" style={{ padding: '24px', marginBottom: '24px' }}>
+            <h3 style={{ marginBottom: '16px', fontSize: '18px' }}>2. About Me Section</h3>
+            <div className="form-group">
+              <label>Lead Statement (Left Column)</label>
+              <textarea
+                className="form-control"
+                rows="2"
+                value={siteContent.about.lead}
+                onChange={(e) => setSiteContent((prev) => ({ ...prev, about: { ...prev.about, lead: e.target.value } }))}
+              />
+            </div>
+            <div className="form-group">
+              <label>Location</label>
+              <input
+                type="text"
+                className="form-control"
+                value={siteContent.about.location}
+                onChange={(e) => setSiteContent((prev) => ({ ...prev, about: { ...prev.about, location: e.target.value } }))}
+              />
+            </div>
+            <div className="form-group">
+              <label>Paragraph 1 (Right Column)</label>
+              <textarea
+                className="form-control"
+                rows="3"
+                value={siteContent.about.paragraph1}
+                onChange={(e) => setSiteContent((prev) => ({ ...prev, about: { ...prev.about, paragraph1: e.target.value } }))}
+              />
+            </div>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label>Paragraph 2 (Right Column)</label>
+              <textarea
+                className="form-control"
+                rows="3"
+                value={siteContent.about.paragraph2}
+                onChange={(e) => setSiteContent((prev) => ({ ...prev, about: { ...prev.about, paragraph2: e.target.value } }))}
+              />
+            </div>
+          </div>
+
+          {/* PROFESSIONAL JOURNEY SECTION */}
+          <div className="glass-panel" style={{ padding: '24px' }}>
+            <div className="admin-header-row" style={{ marginBottom: '16px' }}>
+              <h3 style={{ fontSize: '18px', margin: 0 }}>3. Professional Journey ({siteContent.journey.length})</h3>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() =>
+                  setSiteContent((prev) => ({
+                    ...prev,
+                    journey: [
+                      ...prev.journey,
+                      {
+                        id: `entry-${Date.now()}`,
+                        date: '2026 — Present',
+                        year: '26',
+                        title: 'New Role Title',
+                        org: 'Company / Organization',
+                        desc: 'Describe your role and key achievements.',
+                      },
+                    ],
+                  }))
+                }
+              >
+                <i className="fas fa-plus" /> Add Journey Entry
+              </button>
+            </div>
+
+            {siteContent.journey.map((entry, idx) => (
+              <div
+                key={entry.id || idx}
+                style={{
+                  padding: '16px',
+                  marginBottom: '16px',
+                  borderRadius: '12px',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  background: 'rgba(255, 255, 255, 0.02)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                  <strong style={{ fontSize: '14px', color: 'var(--accent)' }}>Entry #{idx + 1}</strong>
+                  {siteContent.journey.length > 1 && (
+                    <button
+                      type="button"
+                      className="btn-danger"
+                      style={{ padding: '5px 10px', fontSize: '12px' }}
+                      onClick={() =>
+                        setSiteContent((prev) => ({
+                          ...prev,
+                          journey: prev.journey.filter((_, jIdx) => jIdx !== idx),
+                        }))
+                      }
+                    >
+                      <i className="fas fa-trash" /> Remove
+                    </button>
+                  )}
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
+                  <div className="form-group">
+                    <label>Date Range</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      value={entry.date}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSiteContent((prev) => ({
+                          ...prev,
+                          journey: prev.journey.map((item, jIdx) => (jIdx === idx ? { ...item, date: val } : item)),
+                        }));
+                      }}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Year Watermark</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      maxLength={6}
+                      value={entry.year}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSiteContent((prev) => ({
+                          ...prev,
+                          journey: prev.journey.map((item, jIdx) => (jIdx === idx ? { ...item, year: val } : item)),
+                        }));
+                      }}
+                    />
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div className="form-group">
+                    <label>Role / Title</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      value={entry.title}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSiteContent((prev) => ({
+                          ...prev,
+                          journey: prev.journey.map((item, jIdx) => (jIdx === idx ? { ...item, title: val } : item)),
+                        }));
+                      }}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Company / Organization</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      value={entry.org}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSiteContent((prev) => ({
+                          ...prev,
+                          journey: prev.journey.map((item, jIdx) => (jIdx === idx ? { ...item, org: val } : item)),
+                        }));
+                      }}
+                    />
+                  </div>
+                </div>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label>Description</label>
+                  <textarea
+                    className="form-control"
+                    rows="2"
+                    value={entry.desc}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSiteContent((prev) => ({
+                        ...prev,
+                        journey: prev.journey.map((item, jIdx) => (jIdx === idx ? { ...item, desc: val } : item)),
+                      }));
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}

@@ -1,6 +1,8 @@
+import copy
 import datetime
 import hashlib
 import hmac
+import json
 import re
 import secrets
 import jwt
@@ -483,3 +485,117 @@ def admin_delete_site_update_response(current_user, resp_id):
     db.session.delete(resp)
     db.session.commit()
     return jsonify({'message': 'Answer deleted!'}), 200
+
+
+# --- EDITABLE SITE CONTENT (HERO, ABOUT, JOURNEY) ---
+
+_DEFAULT_SITE_CONTENT = {
+    'hero': {
+        'wordmark': 'OM SHUKLA',
+        'kicker': 'Om Shukla',
+        'title': 'Full Stack Backend Developer & Python Engineer',
+        'desc': 'Developing clean, secure server architectures. Crafting dynamic RESTful APIs and modern frontend interfaces.',
+    },
+    'about': {
+        'lead': 'Dedicated software engineer focused on building robust backends, secure APIs, and responsive layouts.',
+        'location': 'Akbarpur, Kanpur Dehat, Uttar Pradesh',
+        'paragraph1': 'I am a Full Stack Backend Developer specializing in Python, Flask, SQL, and database design. I focus heavily on building scalable server structures, implementing secure session handling loops, and writing structured RESTful APIs that connect seamlessly to modern frontend layouts.',
+        'paragraph2': 'My educational and professional internships have equipped me with hands-on experience in dynamic routing, database modeling (SQLAlchemy, PostgreSQL, SQLite), and web security simulations (including cyber simulations from Deloitte). I hold a passion for clean, modular code bases and 100% optimized rendering performance.',
+    },
+    'journey': [
+        {
+            'id': 'cognevance',
+            'date': 'Jun 2026 — Present',
+            'year': '26',
+            'title': 'Full Stack Backend Developer Intern',
+            'org': 'Cognevance Technology',
+            'desc': 'Developing full-stack web applications utilizing Python, Flask, and SQL. Focusing on building secure authentication filters, session handling validation loops, and crafting robust RESTful APIs.',
+        },
+        {
+            'id': 'codec',
+            'date': 'Jun 2026 — Jul 2026',
+            'year': '26',
+            'title': 'Python Developer Intern',
+            'org': 'Codec Technologies',
+            'desc': 'Engineered Flask web applications utilizing dynamic routing structures and Jinja2 templates. Designed relational database schemas with SQLite, and managed backend CRUD operations cleanly.',
+        },
+    ],
+}
+
+
+def _merge_site_content(raw):
+    merged = copy.deepcopy(_DEFAULT_SITE_CONTENT)
+    if not isinstance(raw, dict):
+        return merged
+
+    for section in ('hero', 'about'):
+        if isinstance(raw.get(section), dict):
+            for k, default_val in merged[section].items():
+                val = raw[section].get(k)
+                if isinstance(val, str) and val.strip():
+                    merged[section][k] = val.strip()
+
+    if isinstance(raw.get('journey'), list):
+        cleaned = []
+        for idx, item in enumerate(raw['journey']):
+            if not isinstance(item, dict):
+                continue
+            title = str(item.get('title') or '').strip()
+            org = str(item.get('org') or '').strip()
+            if not title and not org:
+                continue
+            cleaned.append({
+                'id': str(item.get('id') or f'entry-{idx + 1}').strip(),
+                'date': str(item.get('date') or '').strip(),
+                'year': str(item.get('year') or '').strip()[:6],
+                'title': title,
+                'org': org,
+                'desc': str(item.get('desc') or '').strip(),
+            })
+        if cleaned:
+            merged['journey'] = cleaned
+
+    return merged
+
+
+def _load_site_content():
+    row = db.session.get(AppSetting, 'site_content')
+    if not row or not row.value:
+        return copy.deepcopy(_DEFAULT_SITE_CONTENT)
+    try:
+        parsed = json.loads(row.value)
+        return _merge_site_content(parsed)
+    except Exception:
+        return copy.deepcopy(_DEFAULT_SITE_CONTENT)
+
+
+@api.route('/site-content', methods=['GET'])
+def get_site_content():
+    return jsonify(_load_site_content()), 200
+
+
+@api.route('/admin/site-content', methods=['PUT'])
+@token_required
+def admin_update_site_content(current_user):
+    data = request.get_json(silent=True) or {}
+    merged = _merge_site_content(data)
+    serialized = json.dumps(merged)
+
+    row = db.session.get(AppSetting, 'site_content')
+    if row:
+        row.value = serialized
+    else:
+        row = AppSetting(key='site_content', value=serialized)
+        db.session.add(row)
+    db.session.commit()
+    return jsonify({'message': 'Site content saved!', 'content': merged}), 200
+
+
+@api.route('/admin/site-content/reset', methods=['POST'])
+@token_required
+def admin_reset_site_content(current_user):
+    row = db.session.get(AppSetting, 'site_content')
+    if row:
+        db.session.delete(row)
+        db.session.commit()
+    return jsonify({'message': 'Site content reset to defaults!', 'content': copy.deepcopy(_DEFAULT_SITE_CONTENT)}), 200

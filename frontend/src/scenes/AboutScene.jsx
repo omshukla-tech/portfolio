@@ -1,8 +1,13 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import ScrollReveal from '../components/ScrollReveal';
+import AboutTerminal from '../components/AboutTerminal';
 import { useSceneDirector } from '../animation/SceneDirector';
 import useScene from '../animation/useScene';
 import { useScrambleScope } from '../animation/useTextScramble';
+import { playClickSfx, playHoverSfx } from '../utils/soundFx';
+import { DEFAULT_SITE_CONTENT } from '../data/defaultSiteContent';
+
+const DEFAULT_ABOUT = DEFAULT_SITE_CONTENT.about;
 
 // Act II atmosphere: the blue void cools into a calm teal "studio" — a clear
 // palette change from the hero. `from` matches the hero's end for continuity.
@@ -12,37 +17,29 @@ const ABOUT_ATMOSPHERE = {
 };
 
 /** Shared editorial copy (real, SEO-relevant content). */
-function AboutCopy() {
+function AboutCopy({ about }) {
   return (
     <>
       <div className="about-lead">
-        <h3>
-          Dedicated software engineer focused on building robust backends, secure APIs, and responsive layouts.
-        </h3>
+        <h3>{about.lead}</h3>
         <p style={{ marginTop: '20px', fontSize: '15px', color: 'var(--text-secondary)' }}>
           <i className="fas fa-map-marker-alt" style={{ marginRight: '8px', color: 'var(--accent)' }} />
-          Akbarpur, Kanpur Dehat, Uttar Pradesh
+          {about.location}
         </p>
       </div>
       <div className="about-text">
-        <p>
-          I am a Full Stack Backend Developer specializing in **Python, Flask, SQL, and database design**.
-          I focus heavily on building scalable server structures, implementing secure session handling loops,
-          and writing structured RESTful APIs that connect seamlessly to modern frontend layouts.
-        </p>
-        <p>
-          My educational and professional internships have equipped me with hands-on experience in dynamic routing,
-          database modeling (SQLAlchemy, PostgreSQL, SQLite), and web security simulations (including cyber simulation simulates
-          from Deloitte). I hold a passion for clean, modular code bases and 100% optimized rendering performance.
-        </p>
+        <p>{about.paragraph1}</p>
+        <p>{about.paragraph2}</p>
       </div>
     </>
   );
 }
 
-export default function AboutScene() {
+export default function AboutScene({ projects = [], skills = [], content }) {
+  const about = content || DEFAULT_ABOUT;
   const { cinematic } = useSceneDirector();
   const scopeRef = useRef(null);
+  const [terminalMode, setTerminalMode] = useState(false);
   useScrambleScope(scopeRef, cinematic);
 
   const distance = useMemo(
@@ -100,21 +97,54 @@ export default function AboutScene() {
     [cinematic, distance]
   );
 
+  const toggleMode = (next) => {
+    playClickSfx();
+    setTerminalMode(next);
+  };
+
+  const ModeToggle = (
+    <div className="about-mode-toggle" role="group" aria-label="About view mode">
+      <button
+        type="button"
+        className={`about-mode-btn${!terminalMode ? ' is-active' : ''}`}
+        onMouseEnter={playHoverSfx}
+        onClick={() => toggleMode(false)}
+      >
+        Editorial
+      </button>
+      <button
+        type="button"
+        className={`about-mode-btn${terminalMode ? ' is-active' : ''}`}
+        onMouseEnter={playHoverSfx}
+        onClick={() => toggleMode(true)}
+      >
+        <span className="about-mode-prompt" aria-hidden="true">&gt;_</span> Terminal Mode
+      </button>
+    </div>
+  );
+
   // ── Fallback: original About section (mobile / reduced-motion).
   if (!cinematic) {
     return (
       <section id="about" className="section">
         <ScrollReveal>
           <span className="section-label reveal-hidden">01 / Introduction</span>
-          <h2 className="section-title reveal-hidden">About Me</h2>
-          <div className="about-grid">
-            <div className="reveal-hidden from-left">
-              <AboutCopyLead />
-            </div>
-            <div className="reveal-hidden from-right">
-              <AboutCopyText />
-            </div>
+          <div className="about-head-row reveal-hidden">
+            <h2 className="section-title">About Me</h2>
+            {ModeToggle}
           </div>
+          {terminalMode ? (
+            <AboutTerminal projects={projects} skills={skills} onExit={() => setTerminalMode(false)} />
+          ) : (
+            <div className="about-grid">
+              <div className="reveal-hidden from-left">
+                <AboutCopyLead about={about} />
+              </div>
+              <div className="reveal-hidden from-right">
+                <AboutCopyText about={about} />
+              </div>
+            </div>
+          )}
         </ScrollReveal>
       </section>
     );
@@ -126,14 +156,21 @@ export default function AboutScene() {
       <div className="about-ghost" aria-hidden="true">ABOUT</div>
       <div className="scene-about__editorial">
         <div className="scene-about__head">
-          <span className="section-label">01 / Introduction</span>
-          <h2 className="scene-about__title">About Me</h2>
+          <div>
+            <span className="section-label">01 / Introduction</span>
+            <h2 className="scene-about__title">About Me</h2>
+          </div>
+          {ModeToggle}
         </div>
         <div className="scene-about__body">
           <span className="scene-about__rule" aria-hidden="true" />
-          <div className="about-grid">
-            <AboutCopy />
-          </div>
+          {terminalMode ? (
+            <AboutTerminal projects={projects} skills={skills} onExit={() => setTerminalMode(false)} />
+          ) : (
+            <div className="about-grid">
+              <AboutCopy about={about} />
+            </div>
+          )}
         </div>
       </div>
     </section>
@@ -141,33 +178,23 @@ export default function AboutScene() {
 }
 
 /* Fallback-only split helpers so the original two-column reveal is preserved. */
-function AboutCopyLead() {
+function AboutCopyLead({ about }) {
   return (
     <div className="about-lead">
-      <h3>
-        Dedicated software engineer focused on building robust backends, secure APIs, and responsive layouts.
-      </h3>
+      <h3>{about.lead}</h3>
       <p style={{ marginTop: '20px', fontSize: '15px', color: 'var(--text-secondary)' }}>
         <i className="fas fa-map-marker-alt" style={{ marginRight: '8px', color: 'var(--accent)' }} />
-        Akbarpur, Kanpur Dehat, Uttar Pradesh
+        {about.location}
       </p>
     </div>
   );
 }
 
-function AboutCopyText() {
+function AboutCopyText({ about }) {
   return (
     <div className="about-text">
-      <p>
-        I am a Full Stack Backend Developer specializing in **Python, Flask, SQL, and database design**.
-        I focus heavily on building scalable server structures, implementing secure session handling loops,
-        and writing structured RESTful APIs that connect seamlessly to modern frontend layouts.
-      </p>
-      <p>
-        My educational and professional internships have equipped me with hands-on experience in dynamic routing,
-        database modeling (SQLAlchemy, PostgreSQL, SQLite), and web security simulations (including cyber simulation simulates
-        from Deloitte). I hold a passion for clean, modular code bases and 100% optimized rendering performance.
-      </p>
+      <p>{about.paragraph1}</p>
+      <p>{about.paragraph2}</p>
     </div>
   );
 }
