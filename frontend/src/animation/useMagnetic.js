@@ -2,26 +2,48 @@ import { useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
 
 /**
- * Magnetic interaction: the element softly pulls toward the cursor while it is
- * nearby, then springs back on leave. Returns a ref to spread onto any element.
- *
- *   const ref = useMagnetic();
- *   <a ref={ref} className="btn-primary">…</a>
- *
- * Disabled automatically for touch devices and reduced-motion users.
+ * Magnetic interaction + RGB click shockwave ripple.
+ * Pulls toward the cursor on fine pointers and spawns a liquid RGB shockwave
+ * ripple inside the button on click/tap.
  */
-export default function useMagnetic({ strength = 0.35, scale = 1 } = {}) {
+export default function useMagnetic({ strength = 0.35, scale = 1.04 } = {}) {
   const ref = useRef(null);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
 
-    const prefersReduced = window.matchMedia(
-      '(prefers-reduced-motion: reduce)'
-    ).matches;
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return undefined;
+
     const isTouch = window.matchMedia('(pointer: coarse)').matches;
-    if (prefersReduced || isTouch) return undefined;
+
+    const spawnRipple = (e) => {
+      const rect = el.getBoundingClientRect();
+      const size = Math.max(rect.width, rect.height) * 2.2;
+      const x = (e.clientX ? e.clientX - rect.left : rect.width * 0.5) - size * 0.5;
+      const y = (e.clientY ? e.clientY - rect.top : rect.height * 0.5) - size * 0.5;
+
+      const ripple = document.createElement('span');
+      ripple.className = 'magnetic-ripple';
+      ripple.style.width = `${size}px`;
+      ripple.style.height = `${size}px`;
+      ripple.style.left = `${x}px`;
+      ripple.style.top = `${y}px`;
+      el.appendChild(ripple);
+
+      const cleanup = () => ripple.remove();
+      ripple.addEventListener('animationend', cleanup, { once: true });
+      window.setTimeout(cleanup, 750);
+    };
+
+    el.addEventListener('pointerdown', spawnRipple, { passive: true });
+
+    if (isTouch) {
+      return () => {
+        el.removeEventListener('pointerdown', spawnRipple);
+      };
+    }
 
     const xTo = gsap.quickTo(el, 'x', { duration: 0.6, ease: 'elastic.out(1, 0.45)' });
     const yTo = gsap.quickTo(el, 'y', { duration: 0.6, ease: 'elastic.out(1, 0.45)' });
@@ -41,10 +63,11 @@ export default function useMagnetic({ strength = 0.35, scale = 1 } = {}) {
       if (scale !== 1) gsap.to(el, { scale: 1, duration: 0.5, ease: 'elastic.out(1, 0.4)' });
     };
 
-    el.addEventListener('mousemove', onMove);
-    el.addEventListener('mouseleave', onLeave);
+    el.addEventListener('mousemove', onMove, { passive: true });
+    el.addEventListener('mouseleave', onLeave, { passive: true });
 
     return () => {
+      el.removeEventListener('pointerdown', spawnRipple);
       el.removeEventListener('mousemove', onMove);
       el.removeEventListener('mouseleave', onLeave);
       gsap.killTweensOf(el);

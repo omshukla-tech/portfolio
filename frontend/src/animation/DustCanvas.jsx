@@ -22,18 +22,29 @@ const vertexShader = /* glsl */ `
   uniform float uWarp;
   attribute float aRandom;
   varying float vFade;
+  varying vec2 vDir;
+  varying float vWarpAmt;
   void main() {
     vec3 p = position;
-    p.y = mod(p.y + uTime * (uSpeed + uWarp * 0.35) * (0.5 + aRandom) + 5.0, 10.0) - 5.0;
-    float swirl = uWarp * (0.35 + aRandom * 0.6);
+    p.y = mod(p.y + uTime * (uSpeed + uWarp * 0.45) * (0.5 + aRandom) + 5.0, 10.0) - 5.0;
+    float swirl = uWarp * (0.28 + aRandom * 0.45);
     float s = sin(swirl);
     float c = cos(swirl);
     p.xy = mat2(c, -s, s, c) * p.xy;
-    p.x += sin(uTime * 0.25 + aRandom * 6.2831) * (0.25 + uWarp * 0.22);
-    p.z = mod(p.z + uWarp * 2.4 * (0.4 + aRandom) + 6.0, 8.0) - 6.0;
+    p.x += sin(uTime * 0.25 + aRandom * 6.2831) * (0.25 + uWarp * 0.2);
+    p.z = mod(p.z + uWarp * 3.2 * (0.4 + aRandom) + 6.0, 8.0) - 6.0;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = ((18.0 + aRandom * 42.0) * (1.0 + uWarp * 0.75)) / -mv.z;
+
+    vec2 ndc = gl_Position.xy / max(abs(gl_Position.w), 0.001);
+    float len = length(ndc);
+    vec2 dir = len > 0.001 ? ndc / len : vec2(0.0, 1.0);
+    // gl_PointCoord Y runs top-to-bottom, so invert Y relative to NDC
+    vDir = vec2(dir.x, -dir.y);
+
+    vWarpAmt = clamp(uWarp / 1.15, 0.0, 1.0);
+    float baseSize = (18.0 + aRandom * 40.0) * (1.0 + vWarpAmt * 3.6);
+    gl_PointSize = min(135.0, baseSize / max(-mv.z, 0.6));
     vFade = clamp(1.0 - (-mv.z) / 13.0, 0.0, 1.0);
   }
 `;
@@ -42,10 +53,17 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uColor;
   uniform float uOpacity;
   varying float vFade;
+  varying vec2 vDir;
+  varying float vWarpAmt;
   void main() {
-    float d = distance(gl_PointCoord, vec2(0.5));
+    vec2 uv = gl_PointCoord - vec2(0.5);
+    float along = dot(uv, vDir);
+    float perp = dot(uv, vec2(-vDir.y, vDir.x));
+    float perpScale = mix(1.0, 6.2, vWarpAmt);
+    float d = length(vec2(along, perp * perpScale));
     float a = smoothstep(0.5, 0.0, d);
-    gl_FragColor = vec4(uColor, a * uOpacity * vFade);
+    vec3 col = mix(uColor, vec3(1.0), vWarpAmt * 0.45 * a);
+    gl_FragColor = vec4(col, a * uOpacity * vFade);
   }
 `;
 

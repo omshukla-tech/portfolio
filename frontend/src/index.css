@@ -207,6 +207,8 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Interactive elements */
 .btn-primary {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -226,6 +228,8 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .btn-secondary {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -242,6 +246,30 @@ h1, h2, h3, h4, h5, h6 {
 .btn-secondary:hover {
   background-color: var(--accent-light);
   transform: scale(1.02);
+}
+
+.magnetic-ripple {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(0, 245, 255, 0.55) 35%,
+    rgba(168, 85, 247, 0.45) 62%,
+    rgba(244, 114, 182, 0.25) 82%,
+    transparent 100%
+  );
+  transform: scale(0);
+  opacity: 0.95;
+  animation: rgbShockwaveRipple 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes rgbShockwaveRipple {
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
 }
 
 .link-arrow {
@@ -329,7 +357,7 @@ h1, h2, h3, h4, h5, h6 {
   gap: 16px;
 }
 
-.theme-btn, .admin-btn {
+.theme-btn, .admin-btn, .sound-btn {
   background: none;
   border: none;
   cursor: pointer;
@@ -338,15 +366,19 @@ h1, h2, h3, h4, h5, h6 {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: color 0.3s ease, transform 0.3s ease;
+  transition: color 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease;
   width: 32px;
   height: 32px;
   border-radius: var(--radius-full);
 }
 
-.theme-btn:hover, .admin-btn:hover {
+.theme-btn:hover, .admin-btn:hover, .sound-btn:hover {
   color: var(--text-primary);
   background-color: var(--border-color);
+}
+.sound-btn.is-on {
+  color: var(--accent, #2997ff);
+  box-shadow: 0 0 12px rgba(41, 151, 255, 0.35);
 }
 
 /* Hamburger Menu Button */
@@ -1730,16 +1762,23 @@ html.cinematic-active body {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+.monolith__char {
+  display: inline-block;
   background: linear-gradient(180deg, #ffffff 0%, #98a0b0 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: #e6ebf5;
-  will-change: transform, opacity;
+  transform-style: preserve-3d;
+  will-change: transform, filter;
 }
 @supports (-webkit-touch-callout: none) {
   /* WebKit iOS drops -webkit-background-clip: text when combined with clip-path + 3D transforms */
-  .monolith__half {
+  .monolith__half,
+  .monolith__char {
     background: none;
     -webkit-background-clip: border-box;
     background-clip: border-box;
@@ -2335,7 +2374,14 @@ html.cinematic-active body {
   aspect-ratio: 16 / 11;
   border-radius: var(--radius-lg);
   overflow: hidden;
-  box-shadow: 0 40px 90px rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 32px 72px rgba(0, 0, 0, 0.56);
+  contain: layout style paint;
+  will-change: transform;
+  transition: border-color 0.25s ease;
+}
+.pv-item:hover .pv-item__media {
+  border-color: rgba(255, 255, 255, 0.26);
 }
 .pv-item__media img {
   width: 100%;
@@ -2376,22 +2422,108 @@ html.cinematic-active body {
   transform: skewY(var(--scroll-skew, 0deg));
 }
 
-/* 3D Holographic glass glare on hovered project/contact cards */
+/* Subtle white glass glare + pop-out badges on project cards */
 .pv-item__media::after {
   content: "";
   position: absolute;
   inset: 0;
   background: radial-gradient(
-    280px circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    260px circle at var(--glare-x, 50%) var(--glare-y, 50%),
     rgba(255, 255, 255, 0.22),
     transparent 62%
   );
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.25s ease;
+  z-index: 3;
 }
 .pv-item:hover .pv-item__media::after {
   opacity: 1;
+}
+.pv-item__live-badge {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  border-radius: var(--radius-full);
+  background: rgba(10, 12, 22, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #ffffff;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(10px) scale(0.86);
+  transition:
+    opacity 0.28s ease,
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.28s ease;
+}
+.pv-item:hover .pv-item__live-badge {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+.pv-item__live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.8);
+}
+.pv-item__live-badge.is-live .pv-item__live-dot {
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+}
+.pv-item__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.pv-item__tag {
+  padding: 5px 12px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgba(235, 232, 248, 0.85);
+  transform: translateY(0) scale(1);
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.26s ease,
+    background 0.26s ease,
+    color 0.26s ease;
+}
+.pv-item:hover .pv-item__tag {
+  transform: translateY(-4px) scale(1.06);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.32);
+  color: #ffffff;
+}
+@media (max-width: 900px) {
+  .pv-item__live-badge {
+    opacity: 1;
+    transform: none;
+    top: 10px;
+    left: 10px;
+    padding: 4px 10px;
+    font-size: 10px;
+  }
+  .pv-item__tags {
+    margin-bottom: 12px;
+    gap: 6px;
+  }
+  .pv-item__tag {
+    padding: 4px 9px;
+    font-size: 10.5px;
+  }
 }
 
 /* ======================================================================
@@ -3452,4 +3584,120 @@ html.cinematic-active body {
   background: rgba(239, 68, 68, 0.14);
   border: 1px solid rgba(239, 68, 68, 0.45);
   color: #b91c1c;
+}
+
+/* Contact Live Signal Transmission & Signal Sent Morph */
+.signal-transmission {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(12, 16, 26, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  overflow: hidden;
+  animation: signalPopIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes signalPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.signal-track {
+  position: relative;
+  width: 92px;
+  height: 26px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+.signal-beam {
+  position: absolute;
+  left: -40%;
+  width: 55%;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #00f5ff, #a855f7, #f472b6);
+  animation: signalBeamSweep 0.85s linear infinite;
+}
+@keyframes signalBeamSweep {
+  from { left: -55%; }
+  to { left: 105%; }
+}
+.signal-rocket {
+  position: absolute;
+  left: 10px;
+  color: #00f5ff;
+  font-size: 14px;
+  filter: drop-shadow(0 0 8px rgba(0, 245, 255, 0.9));
+  animation: signalRocketFly 0.9s ease-in-out infinite;
+}
+@keyframes signalRocketFly {
+  0% { transform: translate(0, 2px) rotate(-18deg) scale(0.95); }
+  50% { transform: translate(56px, -2px) rotate(-8deg) scale(1.1); }
+  100% { transform: translate(0, 2px) rotate(-18deg) scale(0.95); }
+}
+.signal-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #e0f2fe;
+  letter-spacing: 0.02em;
+}
+.signal-transmission--sent {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(16, 185, 129, 0.12);
+}
+.signal-badge {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #10b981;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.6);
+  animation: signalMorphCheck 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes signalMorphCheck {
+  from { transform: scale(0.4) rotate(-35deg); }
+  to { transform: scale(1) rotate(0deg); }
+}
+.signal-badge__ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid rgba(52, 211, 153, 0.75);
+  animation: signalRingBurst 1.4s ease-out infinite;
+}
+@keyframes signalRingBurst {
+  0% { transform: scale(0.9); opacity: 0.9; }
+  100% { transform: scale(1.75); opacity: 0; }
+}
+.signal-sent-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.signal-sent-copy strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: #6ee7b7;
+  letter-spacing: 0.02em;
+}
+.signal-sent-copy span {
+  font-size: 12.5px;
+  color: rgba(235, 232, 248, 0.85);
 }

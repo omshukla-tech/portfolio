@@ -4,6 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import ScrollReveal from '../components/ScrollReveal';
 import { useSceneDirector } from '../animation/SceneDirector';
 import { setAtmosphere, setActiveScene } from '../animation/atmosphere';
+import useMagnetic from '../animation/useMagnetic';
 import { useScrambleScope } from '../animation/useTextScramble';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -25,6 +26,7 @@ const CONTACT_ATMOSPHERE = {
 export default function ContactScene({ formData, formStatus, onInputChange, onSubmit }) {
   const { cinematic } = useSceneDirector();
   const scopeRef = useRef(null);
+  const sendBtnRef = useMagnetic({ strength: 0.35, scale: 1.04 });
   useScrambleScope(scopeRef, cinematic);
 
   useEffect(() => {
@@ -151,12 +153,52 @@ export default function ContactScene({ formData, formStatus, onInputChange, onSu
               />
             </div>
 
-            <button type="submit" className="btn-primary submit-btn" disabled={formStatus.type === 'loading'}>
-              {formStatus.type === 'loading' ? 'Sending...' : 'Send Message'}
+            <button
+              ref={sendBtnRef}
+              type="submit"
+              className="btn-primary submit-btn"
+              disabled={formStatus.type === 'loading'}
+            >
+              {formStatus.type === 'loading' ? (
+                <>
+                  <i className="fas fa-satellite-dish fa-pulse" aria-hidden="true" />
+                  <span>Transmitting...</span>
+                </>
+              ) : (
+                <>
+                  <i className="fas fa-paper-plane" aria-hidden="true" />
+                  <span>Send Message</span>
+                </>
+              )}
             </button>
 
-            {formStatus.text && (
-              <div className={`form-status ${formStatus.type}`}>{formStatus.text}</div>
+            {formStatus.type === 'loading' && (
+              <div className="signal-transmission signal-transmission--launching" role="status">
+                <div className="signal-track" aria-hidden="true">
+                  <span className="signal-beam" />
+                  <span className="signal-rocket">
+                    <i className="fas fa-rocket" />
+                  </span>
+                </div>
+                <span className="signal-label">Launching Signal Packet...</span>
+              </div>
+            )}
+
+            {formStatus.type === 'success' && (
+              <div className="signal-transmission signal-transmission--sent" role="status">
+                <div className="signal-badge" aria-hidden="true">
+                  <span className="signal-badge__ring" />
+                  <i className="fas fa-check" />
+                </div>
+                <div className="signal-sent-copy">
+                  <strong>Signal Sent</strong>
+                  <span>{formStatus.text}</span>
+                </div>
+              </div>
+            )}
+
+            {formStatus.type === 'error' && formStatus.text && (
+              <div className="form-status error">{formStatus.text}</div>
             )}
           </form>
         </div>

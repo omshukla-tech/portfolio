@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { isSoundEnabled, setSoundEnabled } from '../utils/soundFx';
 
 export default function Header() {
   const [isDark, setIsDark] = useState(true);
+  const [soundOn, setSoundOn] = useState(isSoundEnabled);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const location = useLocation();
 
@@ -66,6 +68,11 @@ export default function Header() {
     }
   };
 
+  const toggleSound = () => {
+    const next = setSoundEnabled(!soundOn);
+    setSoundOn(next);
+  };
+
   const isAdminRoute = location.pathname.startsWith('/admin');
 
   return (
@@ -119,6 +126,17 @@ export default function Header() {
         )}
 
         <div className="nav-controls">
+          <button
+            type="button"
+            onClick={toggleSound}
+            className={`sound-btn${soundOn ? ' is-on' : ''}`}
+            aria-label={soundOn ? 'Mute UI sounds' : 'Enable UI sounds'}
+            aria-pressed={soundOn}
+            title={soundOn ? 'Sound On' : 'Sound Muted'}
+          >
+            <i className={soundOn ? 'fas fa-volume-up' : 'fas fa-volume-mute'} />
+          </button>
+
           <button 
             onClick={toggleTheme} 
             className="theme-btn" 
