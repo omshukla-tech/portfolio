@@ -145,7 +145,7 @@ export default function Header() {
                 href={resumeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="nav-resume-btn"
+                className="nav-resume-btn desktop-only-control"
                 aria-label="Open Resume PDF"
                 title="Open Resume in New Tab"
               >
@@ -155,7 +155,7 @@ export default function Header() {
               <button
                 type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent('portfolio:toggle-gravity'))}
-                className="sound-btn"
+                className="sound-btn desktop-only-control"
                 aria-label="Break Gravity Easter Egg"
                 title="Break Gravity (Shift + G)"
               >
@@ -167,7 +167,7 @@ export default function Header() {
           <button
             type="button"
             onClick={toggleSound}
-            className={`sound-btn${soundOn ? ' is-on' : ''}`}
+            className={`sound-btn desktop-only-control${soundOn ? ' is-on' : ''}`}
             aria-label={soundOn ? 'Mute UI sounds' : 'Enable UI sounds'}
             aria-pressed={soundOn}
             title={soundOn ? 'Sound On' : 'Sound Muted'}
@@ -177,7 +177,7 @@ export default function Header() {
 
           <button 
             onClick={toggleTheme} 
-            className="theme-btn" 
+            className="theme-btn desktop-only-control" 
             aria-label="Toggle theme"
             title="Toggle Theme"
           >
@@ -279,6 +279,40 @@ export default function Header() {
             </li>
           </ul>
         )}
+
+        <div className="mobile-menu-actions">
+          {!isAdminRoute && (
+            <>
+              <a
+                href={resumeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mobile-action-pill is-accent"
+                onClick={() => setIsMenuOpen(false)}
+              >
+                <i className="fas fa-file-alt" aria-hidden="true" /> Resume
+              </a>
+              <button
+                type="button"
+                className="mobile-action-pill is-accent"
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  window.dispatchEvent(new CustomEvent('portfolio:toggle-gravity'));
+                }}
+              >
+                <i className="fas fa-bolt" aria-hidden="true" /> Break Gravity
+              </button>
+            </>
+          )}
+          <button type="button" className="mobile-action-pill" onClick={toggleSound}>
+            <i className={soundOn ? 'fas fa-volume-up' : 'fas fa-volume-mute'} aria-hidden="true" />
+            {soundOn ? 'Sound On' : 'Sound Off'}
+          </button>
+          <button type="button" className="mobile-action-pill" onClick={toggleTheme}>
+            <i className={isDark ? 'fas fa-sun' : 'fas fa-moon'} aria-hidden="true" />
+            {isDark ? 'Light Mode' : 'Dark Mode'}
+          </button>
+        </div>
       </div>
     </header>
   );

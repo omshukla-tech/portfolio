@@ -355,6 +355,11 @@ h1, h2, h3, h4, h5, h6 {
   display: flex;
   align-items: center;
   gap: 16px;
+  flex-shrink: 0;
+}
+.logo {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .theme-btn, .admin-btn, .sound-btn {
@@ -4204,6 +4209,44 @@ html.cinematic-active body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+@media (max-width: 768px) {
+  .desktop-only-control {
+    display: none !important;
+  }
+  .nav-controls {
+    gap: 10px;
+  }
+  .mobile-menu-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .mobile-action-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .mobile-action-pill.is-accent {
+    border-color: rgba(103, 232, 249, 0.35);
+    background: rgba(34, 211, 238, 0.1);
+    color: #a5f3fc;
+  }
 }
 
 @media (max-width: 640px) {
